@@ -33,9 +33,51 @@ RESULT = {
 }
 
 
+COMPOSED = {
+    "translation": "gār asīnziyu",
+    "script": "latin",
+    "back_translation": "",
+    "confidence": "medium",
+    "alternatives": [],
+    "notes": "Composed from attested parts; not attested as a phrase.",
+    "matched_terms": [{"term": "house", "lexeme_id": "gar asin", "gloss": "house"}],
+    "model_confidence": "low",
+    "roundtrip": None,
+    "roundtrip_text": "",
+    "composed": True,
+    "parts": [
+        {"surface": "gār asīn", "lexeme_id": "gar asin", "gloss": "house",
+         "role": "stem", "source": "lexicon"},
+        {"surface": "-ziyu", "lexeme_id": "", "gloss": "their (possessive suffix)",
+         "role": "suffix", "source": "grammar reference: pronouns / possessive-suffix"},
+    ],
+    "evidence": {"term_coverage": 1.0},
+}
+
+REFUSED = {
+    "translation": "",
+    "script": "latin",
+    "back_translation": "",
+    "confidence": "low",
+    "alternatives": [],
+    "notes": "No supported translation yet: no lexeme for 'spaceship'. Matched parts: gār asīn (house).",
+    "matched_terms": [],
+    "model_confidence": "low",
+    "roundtrip": None,
+    "roundtrip_text": "",
+    "composed": False,
+    "parts": [
+        {"surface": "gār asīn", "lexeme_id": "gar asin", "gloss": "house",
+         "role": "stem", "source": "lexicon"},
+    ],
+    "evidence": {"term_coverage": 0.5},
+}
+
+
 class FakeBackend:
-    def __init__(self, error: Exception | None = None) -> None:
+    def __init__(self, error: Exception | None = None, result: dict | None = None) -> None:
         self.error = error
+        self.result = result or RESULT
         self.calls: list[tuple] = []
         self.roundtrips: list[bool] = []
 
@@ -46,7 +88,7 @@ class FakeBackend:
         self.roundtrips.append(roundtrip)
         used_source = "en" if source == "auto" else source
         return TranslationOutcome(
-            result=dict(RESULT),
+            result=dict(self.result),
             source=used_source,
             target=target,
             direction=f"{used_source}-{target}",
@@ -97,6 +139,30 @@ class TranslateHandlerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["translatedText"], ["ውሃ", "ውሃ"])
         self.assertEqual(len(body["harar"]), 2)
+
+    def test_composed_translation_exposes_badge_and_parts(self) -> None:
+        status, body = handle_translate(
+            FakeBackend(result=COMPOSED),
+            {"q": "their house", "source": "en", "target": "har", "script": "latin"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["translatedText"], "gār asīnziyu")
+        self.assertTrue(body["harar"]["composed"])
+        self.assertEqual(
+            [p["surface"] for p in body["harar"]["parts"]], ["gār asīn", "-ziyu"]
+        )
+        self.assertIn("not attested as a phrase", body["harar"]["notes"])
+
+    def test_refusal_keeps_matched_parts(self) -> None:
+        status, body = handle_translate(
+            FakeBackend(result=REFUSED),
+            {"q": "house spaceship", "source": "en", "target": "har", "script": "latin"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["translatedText"], "")
+        self.assertFalse(body["harar"]["composed"])
+        self.assertEqual(body["harar"]["parts"][0]["lexeme_id"], "gar asin")
+        self.assertIn("no lexeme", body["harar"]["notes"])
 
     def test_direction_error_is_400(self) -> None:
         status, body = handle_translate(

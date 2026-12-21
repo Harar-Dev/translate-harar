@@ -69,6 +69,8 @@ class RoutesTest(unittest.TestCase):
             self.assertIn(b"translate.harar.dev", response.data)
             self.assertIn(b'id="roundtrip-toggle"', response.data)
             self.assertIn(b'id="cached-badge"', response.data)
+            self.assertIn(b'id="composed-badge"', response.data)
+            self.assertIn(b'id="evidence-details"', response.data)
         finally:
             response.close()
 

@@ -112,15 +112,42 @@ class HararBackendTest(unittest.TestCase):
         self.assertEqual(body["harar"]["script"], "geez")
         self.assertEqual(body["harar"]["roundtrip"], 0.62)
         self.assertEqual(body["harar"]["matchedTerms"][0]["lexeme_id"], "har:water")
+        self.assertFalse(body["harar"]["composed"])
+        self.assertEqual(body["harar"]["parts"], [])
+
+    def test_api_response_carries_composed_flag_and_parts(self) -> None:
+        body = api_response(COMPOSED, source="en")
+        self.assertTrue(body["harar"]["composed"])
+        self.assertEqual(
+            [p["role"] for p in body["harar"]["parts"]], ["stem", "suffix"]
+        )
+        self.assertEqual(body["harar"]["parts"][0]["lexeme_id"], "gar asin")
+
+
+COMPOSED = dict(
+    RESULT,
+    translation="gār asīnziyu",
+    script="latin",
+    confidence="medium",
+    composed=True,
+    parts=[
+        {"surface": "gār asīn", "lexeme_id": "gar asin", "gloss": "house",
+         "role": "stem", "source": "lexicon"},
+        {"surface": "-ziyu", "lexeme_id": "", "gloss": "their (possessive suffix)",
+         "role": "suffix", "source": "grammar reference: pronouns / possessive-suffix"},
+    ],
+    notes="Composed from attested parts; not attested as a phrase.",
+)
 
 
 class CountingEngine:
-    def __init__(self) -> None:
+    def __init__(self, result: dict | None = None) -> None:
         self.calls: list[tuple] = []
+        self.result = result or RESULT
 
     def __call__(self, text, direction, *, script, resources=None, roundtrip=False):
         self.calls.append((text, direction, script, roundtrip))
-        return dict(RESULT)
+        return dict(self.result)
 
 
 class BackendCacheTest(unittest.TestCase):
@@ -141,6 +168,20 @@ class BackendCacheTest(unittest.TestCase):
         backend.translate("water", "en", "har", script="geez", roundtrip=True)
         self.assertEqual(len(engine.calls), 3)
         self.assertTrue(backend.translate("water", "en", "har", script="arabic").cached)
+
+    def test_composed_result_is_cached_and_kept_per_roundtrip_mode(self) -> None:
+        engine = CountingEngine(COMPOSED)
+        backend = HararBackend(translate_fn=engine)
+        first = backend.translate("their house", "en", "har", script="latin")
+        second = backend.translate("their house", "en", "har", script="latin")
+        self.assertFalse(first.cached)
+        self.assertTrue(second.cached)
+        self.assertTrue(second.result["composed"])
+        self.assertEqual(len(engine.calls), 1)
+        # A round-trip request is a different mode, so it is not served the
+        # plain composed entry.
+        backend.translate("their house", "en", "har", script="latin", roundtrip=True)
+        self.assertEqual(len(engine.calls), 2)
 
     def test_failed_translation_is_not_cached(self) -> None:
         class EmptyEngine:

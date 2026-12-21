@@ -113,6 +113,115 @@ class GrammarFocusTest(unittest.TestCase):
         self.assertIn("1 more attested cells omitted", out)
 
 
+HOUSE = {
+    "id": "gar asin",
+    "headword": "gār asīn",
+    "headwords": ["gar asin", "gār asīn"],
+    "pos": "noun",
+    "scripts": {
+        "latin": [{"form": "gār asīn", "elected": True}],
+        "geez": [{"form": "ገር ሲን", "elected": True}],
+    },
+    "senses": [{"gloss": "house", "normalized_gloss": "house"}],
+}
+
+POSSESSIVE_GRAMMAR = {
+    "pronouns": [
+        {"form": "-ziyu", "gloss": "their (possessive suffix)", "category": "possessive-suffix"},
+    ]
+}
+
+
+def composition_resources(grammar=None) -> TranslationResources:
+    return TranslationResources(
+        lexicon=LexiconIndex([HOUSE]),
+        pairs=ParallelIndex([]),
+        grammar=grammar if grammar is not None else POSSESSIVE_GRAMMAR,
+    )
+
+
+def gap_complete(prompt, *, max_tokens=0, **_kwargs):
+    """The model found nothing; composition is what gets tested."""
+    return reply("")
+
+
+class CompositionTest(unittest.TestCase):
+    def test_attested_parts_compose_and_are_labelled(self) -> None:
+        result = translate(
+            "their house",
+            "en-har",
+            script="latin",
+            complete_fn=gap_complete,
+            resources=composition_resources(),
+        )
+        self.assertTrue(result["composed"])
+        self.assertEqual(result["translation"], "gār asīnziyu")
+        self.assertEqual(result["confidence"], "medium")
+        self.assertIn("Composed from attested parts; not attested as a phrase.", result["notes"])
+        self.assertEqual([p["role"] for p in result["parts"]], ["stem", "suffix"])
+        stem, suffix = result["parts"]
+        self.assertEqual(stem["surface"], "gār asīn")
+        self.assertEqual(stem["lexeme_id"], "gar asin")
+        self.assertEqual(stem["gloss"], "house")
+        self.assertEqual(suffix["surface"], "-ziyu")
+        self.assertEqual(suffix["gloss"], "their (possessive suffix)")
+        self.assertIn("grammar reference", suffix["source"])
+
+    def test_affix_without_requested_script_falls_back_to_latin(self) -> None:
+        result = translate(
+            "their house",
+            "en-har",
+            script="geez",
+            complete_fn=gap_complete,
+            resources=composition_resources(),
+        )
+        self.assertTrue(result["composed"])
+        self.assertEqual(result["script"], "latin")
+        self.assertEqual(result["translation"], "gār asīnziyu")
+        self.assertIn("no shared surface in the requested geez script", result["notes"])
+
+    def test_unknown_content_word_refuses_but_keeps_matched_parts(self) -> None:
+        result = translate(
+            "their spaceship",
+            "en-har",
+            script="latin",
+            complete_fn=gap_complete,
+            resources=composition_resources(),
+        )
+        self.assertFalse(result["composed"])
+        self.assertEqual(result["translation"], "")
+        self.assertEqual(result["confidence"], "low")
+        self.assertIn("no lexeme for 'spaceship'", result["notes"])
+        self.assertEqual([p["role"] for p in result["parts"]], ["suffix"])
+        self.assertEqual(result["parts"][0]["surface"], "-ziyu")
+
+    def test_unattested_affix_is_refused_not_invented(self) -> None:
+        result = translate(
+            "my house",
+            "en-har",
+            script="latin",
+            complete_fn=gap_complete,
+            resources=composition_resources(),
+        )
+        self.assertFalse(result["composed"])
+        self.assertEqual(result["translation"], "")
+        self.assertIn("no attested possessive suffix for 'my'", result["notes"])
+        self.assertEqual([p["role"] for p in result["parts"]], ["stem"])
+        self.assertEqual(result["parts"][0]["surface"], "gār asīn")
+
+    def test_known_word_plus_unknown_word_still_lists_the_known_part(self) -> None:
+        result = translate(
+            "house spaceship",
+            "en-har",
+            script="latin",
+            complete_fn=gap_complete,
+            resources=composition_resources(),
+        )
+        self.assertFalse(result["composed"])
+        self.assertEqual(result["translation"], "")
+        self.assertEqual([p["surface"] for p in result["parts"]], ["gār asīn"])
+
+
 class ResourceCacheTest(unittest.TestCase):
     def test_same_paths_share_one_built_object(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

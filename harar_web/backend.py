@@ -188,6 +188,8 @@ def api_response(result: dict, *, source: str) -> dict:
             "confidence": result.get("confidence", "low"),
             "modelConfidence": result.get("model_confidence"),
             "script": result.get("script"),
+            "composed": bool(result.get("composed")),
+            "parts": result.get("parts") or [],
             "matchedTerms": result.get("matched_terms") or [],
             "notes": result.get("notes", ""),
             "roundtrip": result.get("roundtrip"),

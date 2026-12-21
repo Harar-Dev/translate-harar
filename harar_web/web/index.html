@@ -91,6 +91,7 @@
         <h2 id="result-title">Translation</h2>
         <div class="badges">
           <span id="script-badge" class="badge script" hidden>Ge'ez</span>
+          <span id="composed-badge" class="badge composed" hidden>composed</span>
           <span id="confidence-badge" class="badge confidence low" hidden>low confidence</span>
           <span id="cached-badge" class="badge cached" hidden>cached</span>
         </div>
@@ -112,6 +113,11 @@
         <p id="translation" class="translation"></p>
         <p id="translation-meta" class="translation-meta"></p>
 
+        <div id="parts-wrap" class="parts" hidden>
+          <span id="parts-label" class="parts-label">Built from</span>
+          <div id="parts" class="chips"></div>
+        </div>
+
         <p id="notes" class="notes" hidden></p>
 
         <div id="alternatives-wrap" class="block" hidden>
@@ -120,12 +126,15 @@
           <p class="block-hint">Pick one to suggest it as the better translation.</p>
         </div>
 
-        <dl id="evidence" class="evidence"></dl>
+        <details id="evidence-details" class="evidence-details" hidden>
+          <summary>Evidence</summary>
+          <dl id="evidence" class="evidence"></dl>
 
-        <div id="terms-wrap" class="block" hidden>
-          <h3 class="block-title">Matched terms</h3>
-          <ul id="terms" class="term-list"></ul>
-        </div>
+          <div id="terms-wrap" class="block" hidden>
+            <h3 class="block-title">Dictionary terms</h3>
+            <ul id="terms" class="term-list"></ul>
+          </div>
+        </details>
 
         <div class="feedback" role="group" aria-label="Feedback on this translation">
           <span class="feedback-label">Was this right?</span>

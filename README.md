@@ -122,6 +122,15 @@ matched lexicon terms, round-trip score and the evidence behind the confidence.
 `harar.roundtrip` is `null` when the round trip did not run, and
 `harar.cached` is `true` when the answer came from the in-process cache.
 
+When no attested example covers the input but every content word matches a
+lexeme and the needed morphology is listed in the grammar reference,
+`translatedText` is composed from those parts and `harar.composed` is `true`.
+The result is always labelled "Composed from attested parts; not attested as a
+phrase" in `harar.notes`, its confidence stays `medium` or `low`, and
+`harar.parts` lists each `surface`, `lexeme_id`, `gloss`, `role` (`stem`,
+`suffix`, `prefix` or `particle`) and `source`. A missing lexeme or an
+unattested affix still refuses, but `harar.parts` shows whatever matched.
+
 ## Latency and caching
 
 Results are cached in-process by `(normalized text, direction, script)` with a

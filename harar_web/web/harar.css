@@ -513,6 +513,7 @@ textarea:focus {
   white-space: nowrap;
 }
 .badge.script { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-hover); }
+.badge.composed { border-color: var(--pending); background: var(--pending-soft); color: var(--pending); }
 .badge.confidence.high { border-color: var(--success); background: var(--success-soft); color: var(--success); }
 .badge.confidence.medium { border-color: var(--pending); background: var(--pending-soft); color: var(--pending); }
 .badge.confidence.low { border-color: var(--border-strong); background: transparent; color: var(--text-muted); }
@@ -581,6 +582,28 @@ textarea:focus {
   text-transform: uppercase;
 }
 
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.75rem 0 0.1rem;
+}
+.parts-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.part-chip {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+}
+.part-chip:hover { border-color: var(--border-strong); background: transparent; color: var(--text-secondary); }
+
 .notes {
   margin-top: 0.9rem;
   padding: 0.65rem 0.8rem;
@@ -622,10 +645,24 @@ textarea:focus {
 .chip:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--text-primary); }
 .chip.rtl { direction: rtl; font-family: var(--font-arabic); }
 
-.evidence {
-  margin: 1.1rem 0 0;
+.evidence-details {
+  margin-top: 1.1rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--border);
+}
+.evidence-details > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.evidence-details > summary:hover { color: var(--text-secondary); }
+.evidence-details[open] > summary { margin-bottom: 0.5rem; }
+.evidence-details .block { margin-top: 0.9rem; }
+.evidence {
+  margin: 0.75rem 0 0;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.3rem 0.9rem;

@@ -57,10 +57,15 @@
     translation: $("translation"),
     translationMeta: $("translation-meta"),
     scriptBadge: $("script-badge"),
+    composedBadge: $("composed-badge"),
     confidenceBadge: $("confidence-badge"),
     cachedBadge: $("cached-badge"),
+    partsWrap: $("parts-wrap"),
+    partsLabel: $("parts-label"),
+    parts: $("parts"),
     alternativesWrap: $("alternatives-wrap"),
     alternatives: $("alternatives"),
+    evidenceDetails: $("evidence-details"),
     evidence: $("evidence"),
     termsWrap: $("terms-wrap"),
     terms: $("terms"),
@@ -252,12 +257,30 @@
     els.scriptBadge.textContent = scriptLabel(script);
     els.scriptBadge.hidden = !translation;
 
+    const composed = harar.composed === true;
+    els.composedBadge.hidden = !composed;
+
     const confidence = String(harar.confidence || "low").toLowerCase();
     els.confidenceBadge.textContent = translation ? `${confidence} confidence` : "no evidence";
     els.confidenceBadge.className = `badge confidence ${confidence}`;
     els.confidenceBadge.hidden = false;
 
     els.cachedBadge.hidden = harar.cached !== true;
+
+    const parts = Array.isArray(harar.parts) ? harar.parts : [];
+    els.partsWrap.hidden = parts.length === 0;
+    els.partsLabel.textContent = composed ? "Built from" : "Matched parts";
+    els.parts.replaceChildren(
+      ...parts.map((part) => {
+        const chip = document.createElement("span");
+        chip.className = "chip part-chip";
+        if (/[\u0600-\u06FF]/.test(part.surface || "")) chip.classList.add("rtl");
+        chip.textContent = `${part.surface || ""} '${part.gloss || ""}'`;
+        const source = part.source ? ` · ${part.source}` : "";
+        chip.title = `${part.role || "part"}${source}`;
+        return chip;
+      })
+    );
 
     const alternatives = Array.isArray(body.alternatives) ? body.alternatives.filter(Boolean) : [];
     els.alternativesWrap.hidden = alternatives.length === 0;
@@ -294,7 +317,8 @@
       })
     );
 
-    renderEvidence(harar, terms);
+    const evidenceRows = renderEvidence(harar, terms);
+    els.evidenceDetails.hidden = evidenceRows === 0 && terms.length === 0;
     els.notes.textContent = harar.notes || "";
     els.notes.hidden = !harar.notes;
 
@@ -322,23 +346,23 @@
     const rows = [];
     const evidence = harar.evidence || {};
     if (typeof evidence.term_coverage === "number") {
-      rows.push(["Term coverage", `${pct(evidence.term_coverage)} of content words matched the lexicon`]);
+      rows.push(["Words matched", `${pct(evidence.term_coverage)} of the content words were found in the dictionary`]);
     }
     if (terms.length) {
-      rows.push(["Matched terms", `${terms.length} lexicon ${terms.length === 1 ? "term" : "terms"} cited`]);
+      rows.push(["Dictionary terms", `${terms.length} ${terms.length === 1 ? "entry" : "entries"} used`]);
     }
     if (typeof evidence.examples === "number" && evidence.examples > 0) {
-      rows.push(["Examples", `${evidence.examples} parallel ${evidence.examples === 1 ? "example" : "examples"} ranked`]);
+      rows.push(["Similar examples", `${evidence.examples} ${evidence.examples === 1 ? "example" : "examples"} found in the corpus`]);
     }
     if (typeof evidence.best_example_score === "number" && evidence.best_example_score > 0) {
-      rows.push(["Best example", `${pct(evidence.best_example_score)} token overlap`]);
+      rows.push(["Closest example", `${pct(evidence.best_example_score)} word overlap`]);
     }
     // Only when it actually ran: the round trip is opt-in.
     if (typeof harar.roundtrip === "number") {
-      rows.push(["Round trip", `${pct(harar.roundtrip)} back-translation match`]);
+      rows.push(["Round-trip check", `${pct(harar.roundtrip)} match after translating back`]);
     }
     if (harar.modelConfidence) {
-      rows.push(["Model estimate", `${harar.modelConfidence} (not used for the published confidence)`]);
+      rows.push(["Model estimate", harar.modelConfidence]);
     }
     els.evidence.replaceChildren(
       ...rows.flatMap(([label, value]) => {
@@ -349,6 +373,7 @@
         return [dt, dd];
       })
     );
+    return rows.length;
   }
 
   function openFeedback(action, prefill) {
