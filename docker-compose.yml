@@ -8,8 +8,6 @@ services:
     image: translate-app:latest
     container_name: translate-app
     restart: unless-stopped
-    ports:
-      - "8080:8080"
     environment:
       # Required: fail compose instead of starting a container that 502s every
       # translation.  The deploy workflow supplies it from the repo secret.
