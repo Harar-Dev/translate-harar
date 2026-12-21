@@ -1,0 +1,30 @@
+# translate.harar.dev - one app container on the shared harar_net network.
+# The Cloudflare tunnel reaches it as http://translate-app:8080.
+services:
+  translate-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: translate-app:latest
+    container_name: translate-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Required: fail compose instead of starting a container that 502s every
+      # translation.  The deploy workflow supplies it from the repo secret.
+      SUBQ_API_KEY: ${SUBQ_API_KEY:?SUBQ_API_KEY is required}
+      # Keep the ledger on the volume, not beside the bundled engine artifacts.
+      HARAR_FEEDBACK_PATH: /data/translate_suggestions.jsonl
+    volumes:
+      - translate-feedback:/data
+    networks:
+      - harar_net
+
+volumes:
+  translate-feedback:
+
+networks:
+  harar_net:
+    external: true
+    name: harar_net

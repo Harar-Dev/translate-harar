@@ -1,0 +1,5 @@
+# Web layer for translate.harar.dev.
+# The translation engine (harari_ctx) is stdlib-only; only the HTTP shell needs
+# third-party packages.
+Flask>=3.0,<4
+waitress>=3.0

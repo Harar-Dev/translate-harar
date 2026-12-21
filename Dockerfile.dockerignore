@@ -1,0 +1,17 @@
+# Keep the build context small. Docker looks for <Dockerfile>.dockerignore
+# next to the Dockerfile, so this file is named for the root Dockerfile.
+.git
+.github
+.venv
+.env
+.tmp
+**/__pycache__
+**/*.pyc
+
+# Not needed to run the service.
+tests
+upstream
+
+# Runtime artifacts are downloaded during the build, never part of the context.
+exports
+results

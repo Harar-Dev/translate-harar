@@ -1,0 +1,8 @@
+# Local build and run leftovers. Runtime data is fetched at image build time.
+__pycache__/
+*.pyc
+.venv/
+.env
+.tmp/
+exports/
+results/

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>translate.harar.dev - Harari translation</title>
+  <meta name="description" content="Harari translation with evidence you can inspect: confidence, alternatives and matched lexicon terms.">
+  <meta name="theme-color" content="#050505">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/assets/harar.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>translate<span>.harar.dev</span></h1>
+        <p class="tagline">Harari translation with evidence you can inspect.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="panel" aria-labelledby="compose-title">
+      <h2 id="compose-title" class="section-title">Translate</h2>
+
+      <div class="direction" role="group" aria-label="Translation direction">
+        <button class="direction-btn is-active" type="button" data-source="en" data-target="har" aria-pressed="true">English &rarr; Harari</button>
+        <button class="direction-btn" type="button" data-source="am" data-target="har" aria-pressed="false">Amharic &rarr; Harari</button>
+        <button class="direction-btn" type="button" data-source="har" data-target="en" aria-pressed="false">Harari &rarr; English</button>
+      </div>
+
+      <div class="script-row" id="script-row" role="group" aria-label="Harari output script">
+        <span class="script-label">Harari script</span>
+        <button class="pill is-active" type="button" data-script="geez" aria-pressed="true">Ge'ez</button>
+        <button class="pill" type="button" data-script="latin" aria-pressed="false">Latin</button>
+        <button class="pill" type="button" data-script="arabic" aria-pressed="false">Arabic</button>
+      </div>
+
+      <label class="field-label" for="source-text">Source text</label>
+      <textarea id="source-text" maxlength="4000" rows="5" spellcheck="false"
+        placeholder="Type or paste text here."></textarea>
+
+      <div class="compose-foot">
+        <span id="char-count" class="counter">0 / 4000</span>
+        <button id="translate-btn" class="primary" type="button">Translate</button>
+      </div>
+      <p id="form-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="panel result" id="result" aria-live="polite" hidden>
+      <div class="result-head">
+        <h2 class="section-title">Translation</h2>
+        <div class="badges">
+          <span id="script-badge" class="script-badge">Ge'ez</span>
+          <span id="confidence-badge" class="confidence low">low confidence</span>
+        </div>
+      </div>
+
+      <p id="translation" class="translation" lang="har"></p>
+
+      <div id="alternatives-wrap" class="alternatives" hidden>
+        <h3>Alternatives</h3>
+        <ul id="alternatives"></ul>
+      </div>
+
+      <dl class="evidence" id="evidence"></dl>
+      <p id="notes" class="notes"></p>
+
+      <div class="feedback" role="group" aria-label="Feedback on this translation">
+        <button class="ghost" type="button" data-action="correct">Correct</button>
+        <button class="ghost" type="button" data-action="suggest">Suggest</button>
+        <button class="ghost danger" type="button" data-action="decline">Decline</button>
+      </div>
+
+      <div id="feedback-editor" class="feedback-editor" hidden>
+        <label class="field-label" for="feedback-text">Your translation</label>
+        <textarea id="feedback-text" rows="3"></textarea>
+        <div class="feedback-actions">
+          <button id="feedback-send" class="primary" type="button">Send</button>
+          <button id="feedback-cancel" class="ghost" type="button">Cancel</button>
+        </div>
+      </div>
+      <p id="feedback-status" class="status" role="status"></p>
+    </section>
+
+    <section class="panel history" aria-labelledby="history-title">
+      <div class="history-head">
+        <h2 id="history-title" class="section-title">Recent</h2>
+        <button id="clear-history" class="link" type="button">Clear</button>
+      </div>
+      <ul id="history-list" class="history-list">
+        <li class="empty">Nothing yet.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Harari Context Engine. Corrections go to an append-only ledger for review.</p>
+  </footer>
+
+  <script src="/assets/harar.js"></script>
+</body>
+</html>

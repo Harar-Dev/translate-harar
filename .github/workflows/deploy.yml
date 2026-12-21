@@ -1,0 +1,64 @@
+name: Deploy translate to ashreef
+
+on:
+  workflow_dispatch:
+
+env:
+  COMPOSE_PROJECT_NAME: translate
+  DOCKER_BUILDKIT: 1
+  DEPLOY_DIR: /home/github-runner/apps/translate
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # --delete keeps the deploy dir equal to the repo; .env and runtime data
+      # live elsewhere (compose env comes from the step, the ledger is a volume).
+      - name: Sync to deploy directory
+        run: |
+          mkdir -p ${{ env.DEPLOY_DIR }}
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.venv' \
+            --exclude='__pycache__' \
+            --exclude='.env' \
+            ./ ${{ env.DEPLOY_DIR }}/
+
+      - name: Ensure harar_net exists
+        run: docker network inspect harar_net >/dev/null 2>&1 || docker network create harar_net
+
+      - name: Build image
+        working-directory: ${{ env.DEPLOY_DIR }}
+        env:
+          SUBQ_API_KEY: ${{ secrets.SUBQ_API_KEY }}
+        run: docker compose build translate-app
+
+      - name: Restart containers
+        working-directory: ${{ env.DEPLOY_DIR }}
+        env:
+          SUBQ_API_KEY: ${{ secrets.SUBQ_API_KEY }}
+        run: |
+          docker compose up -d --force-recreate --remove-orphans
+          sleep 5
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 15); do
+            APP_IP=$(docker inspect translate-app --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' 2>/dev/null)
+            if [ -n "$APP_IP" ] && curl -sf http://$APP_IP:8080/health > /dev/null 2>&1; then
+              echo "Translate app is running!"
+              exit 0
+            fi
+            echo "Waiting... ($i/15)"
+            sleep 3
+          done
+          docker logs translate-app --tail=80
+          exit 1
+
+      - name: Prune old images
+        run: docker image prune -f || true
