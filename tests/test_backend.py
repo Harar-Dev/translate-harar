@@ -34,9 +34,10 @@ class RecordingEngine:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def __call__(self, text, direction, *, script, resources=None):
+    def __call__(self, text, direction, *, script, resources=None, roundtrip=False):
         self.calls.append(
-            {"text": text, "direction": direction, "script": script, "resources": resources}
+            {"text": text, "direction": direction, "script": script,
+             "resources": resources, "roundtrip": roundtrip}
         )
         return dict(RESULT)
 
@@ -111,6 +112,50 @@ class HararBackendTest(unittest.TestCase):
         self.assertEqual(body["harar"]["script"], "geez")
         self.assertEqual(body["harar"]["roundtrip"], 0.62)
         self.assertEqual(body["harar"]["matchedTerms"][0]["lexeme_id"], "har:water")
+
+
+class CountingEngine:
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+
+    def __call__(self, text, direction, *, script, resources=None, roundtrip=False):
+        self.calls.append((text, direction, script, roundtrip))
+        return dict(RESULT)
+
+
+class BackendCacheTest(unittest.TestCase):
+    def test_repeat_uses_normalized_key_and_marks_cached(self) -> None:
+        engine = CountingEngine()
+        backend = HararBackend(translate_fn=engine)
+        first = backend.translate("Water", "en", "har")
+        second = backend.translate("  water  ", "en", "har")
+        self.assertFalse(first.cached)
+        self.assertTrue(second.cached)
+        self.assertEqual(len(engine.calls), 1)
+
+    def test_script_and_roundtrip_are_separate_entries(self) -> None:
+        engine = CountingEngine()
+        backend = HararBackend(translate_fn=engine)
+        backend.translate("water", "en", "har", script="geez")
+        backend.translate("water", "en", "har", script="arabic")
+        backend.translate("water", "en", "har", script="geez", roundtrip=True)
+        self.assertEqual(len(engine.calls), 3)
+        self.assertTrue(backend.translate("water", "en", "har", script="arabic").cached)
+
+    def test_failed_translation_is_not_cached(self) -> None:
+        class EmptyEngine:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def __call__(self, text, direction, *, script, resources=None, roundtrip=False):
+                self.calls += 1
+                return dict(RESULT, translation="", notes="engine error after retry: bad JSON")
+
+        engine = EmptyEngine()
+        backend = HararBackend(translate_fn=engine)
+        backend.translate("x", "en", "har")
+        backend.translate("x", "en", "har")
+        self.assertEqual(engine.calls, 2)
 
 
 if __name__ == "__main__":

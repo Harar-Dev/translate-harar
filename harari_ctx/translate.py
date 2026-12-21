@@ -433,16 +433,33 @@ class TranslationResources:
     grammar: dict
 
 
+@lru_cache(maxsize=4)
+def _build_resources(
+    lexicon_path: str, parallel_path: str, grammar_path: str
+) -> TranslationResources:
+    return TranslationResources(
+        lexicon=LexiconIndex(_lexicon_records(lexicon_path)),
+        pairs=ParallelIndex(_parallel_records(parallel_path)),
+        grammar=_grammar_data(grammar_path),
+    )
+
+
 def load_resources(
     lexicon_path: str | Path = DEFAULT_LEXICON,
     parallel_path: str | Path = DEFAULT_PARALLEL,
     grammar_path: str | Path = DEFAULT_GRAMMAR,
 ) -> TranslationResources:
-    """Load the committed artifacts once per path set (lru_cache on the raw data)."""
-    return TranslationResources(
-        lexicon=LexiconIndex(_lexicon_records(str(lexicon_path))),
-        pairs=ParallelIndex(_parallel_records(str(parallel_path))),
-        grammar=_grammar_data(str(grammar_path)),
+    """Load the committed artifacts once per path set.
+
+    The indexes are the expensive part (the lexicon is tens of megabytes), so
+    the whole ``TranslationResources`` object is cached, not just the raw JSONL
+    records.  A process pays the build cost once and every later request reuses
+    the read-only indexes.
+    """
+    return _build_resources(
+        str(Path(lexicon_path)),
+        str(Path(parallel_path)),
+        str(Path(grammar_path)),
     )
 
 
@@ -451,8 +468,23 @@ def load_resources(
 # ---------------------------------------------------------------------------
 
 
-def grammar_slice(grammar: dict, *, max_verbs: int = 48) -> str:
-    """Compact, attested grammar: pronouns, a verb paradigm slice, the -it note."""
+MAX_GRAMMAR_VERBS = 16
+
+
+def grammar_slice(
+    grammar: dict,
+    *,
+    max_verbs: int = MAX_GRAMMAR_VERBS,
+    focus: Iterable[str] = (),
+) -> str:
+    """Compact, attested grammar: pronouns, a verb paradigm slice, the -it note.
+
+    The verb paradigm is ranked against the input first: a cell whose form or
+    gloss shares a token with what we are translating is kept before an
+    unrelated one.  The slice used to be a fixed 48 cells, which made grammar
+    more than half of every prompt regardless of the input; ranking keeps the
+    part that can actually help and caps the rest.
+    """
     lines: list[str] = []
     pronouns = grammar.get("pronouns") or []
     if pronouns:
@@ -462,12 +494,22 @@ def grammar_slice(grammar: dict, *, max_verbs: int = 48) -> str:
         )
     verbs = grammar.get("verbs") or []
     if verbs:
+        focus_tokens = {t for t in focus if t not in STOPWORDS}
+
+        def relevance(pair: tuple[int, dict]) -> tuple[int, int]:
+            index, row = pair
+            text = f"{row.get('form') or ''} {row.get('gloss') or ''}"
+            hits = len(set(tokenize(text)) & focus_tokens)
+            return (-hits, index)
+
+        ranked = sorted(enumerate(verbs), key=relevance)[:max_verbs]
+        ranked.sort(key=lambda pair: pair[0])
         lines.append("Verb paradigm (attested):")
-        for r in verbs[:max_verbs]:
+        for _, r in ranked:
             cat = f" [{r['category']}]" if r.get("category") else ""
             lines.append(f"- {r.get('form')} = {r.get('gloss')}{cat}")
-        if len(verbs) > max_verbs:
-            lines.append(f"- ... {len(verbs) - max_verbs} more attested cells omitted")
+        if len(verbs) > len(ranked):
+            lines.append(f"- ... {len(verbs) - len(ranked)} more attested cells omitted")
     feminine = [
         r
         for r in grammar.get("nouns") or []
@@ -518,7 +560,7 @@ def assemble_context(
         "terms": terms,
         "examples": examples,
         "best_example_score": examples[0]["score"] if examples else 0.0,
-        "grammar": grammar_slice(res.grammar),
+        "grammar": grammar_slice(res.grammar, focus=unique),
     }
 
 
@@ -751,12 +793,15 @@ def translate(
     max_tokens: int = 16000,
     resources: TranslationResources | None = None,
     exclude_pairs: Iterable[int] = (),
+    roundtrip: bool = False,
 ) -> dict:
     """Translate one input and attach evidence-derived confidence + roundtrip.
 
-    The round trip is a second request in the reverse direction; it is reported
-    (``roundtrip``, ``roundtrip_text``) and feeds confidence, but it never
-    blocks or rewrites the first translation.
+    The round trip is a second request in the reverse direction.  It is opt-in
+    (``roundtrip=True``) because it doubles the model work for a score that is
+    evidence, not the translation itself.  When it does not run,
+    ``roundtrip`` is ``None`` and the confidence cannot reach "high": the
+    published level only reflects evidence that actually exists.
     """
     if direction not in _ALL_DIRECTIONS:
         raise ValueError(f"unsupported direction {direction!r}; expected one of {_ALL_DIRECTIONS}")
@@ -764,7 +809,7 @@ def translate(
         raise ValueError(f"script must be one of {ALLOWED_SCRIPTS}")
     if not (text or "").strip():
         result = _empty_result(script, "empty input")
-        result.update({"roundtrip": 0.0, "roundtrip_text": "", "model_confidence": "low",
+        result.update({"roundtrip": None, "roundtrip_text": "", "model_confidence": "low",
                        "evidence": {"term_coverage": 0.0, "matched_tokens": [],
                                     "content_tokens": [], "best_example_score": 0.0,
                                     "examples": 0, "terms": 0}})
@@ -782,9 +827,9 @@ def translate(
     result = dict(data)
     result["model_confidence"] = data["confidence"]
 
-    roundtrip = 0.0
+    roundtrip_score: float | None = None
     roundtrip_text = ""
-    if result.get("translation"):
+    if roundtrip and result.get("translation"):
         back_direction = REVERSE_DIRECTION[direction]
         back, _ = _translate_once(
             result["translation"],
@@ -796,8 +841,8 @@ def translate(
             exclude_pairs=exclude_pairs,
         )
         roundtrip_text = back.get("translation") or ""
-        roundtrip = chrf(roundtrip_text, text)
-    result["roundtrip"] = round(roundtrip, 4)
+        roundtrip_score = chrf(roundtrip_text, text)
+    result["roundtrip"] = round(roundtrip_score, 4) if roundtrip_score is not None else None
     result["roundtrip_text"] = roundtrip_text
     result["evidence"] = {
         "term_coverage": context["term_coverage"],
@@ -811,7 +856,7 @@ def translate(
         result["confidence"] = "low"
     else:
         result["confidence"] = derive_confidence(
-            context["term_coverage"], roundtrip, context["best_example_score"]
+            context["term_coverage"], roundtrip_score or 0.0, context["best_example_score"]
         )
     return result
 
@@ -1001,6 +1046,7 @@ def run_eval(
                 max_tokens=max_tokens,
                 resources=res,
                 exclude_pairs={idx},
+                roundtrip=True,
             )
         except Exception as exc:  # one bad request must not kill the sample
             error = f"{type(exc).__name__}: {exc}"
@@ -1111,6 +1157,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--script", default=None, choices=ALLOWED_SCRIPTS)
     t.add_argument("--max-tokens", type=int, default=16000)
     t.add_argument("--json", action="store_true", help="print the whole result object")
+    t.add_argument("--roundtrip", action="store_true", help="also run the reverse check (slower)")
     t.add_argument("--eval", type=int, metavar="N", help="run N held-out pairs instead")
     t.add_argument("--seed", type=int, default=EVAL_SEED)
     t.add_argument("--out", default=str(DEFAULT_EVAL))
@@ -1155,6 +1202,7 @@ def main(argv: list[str] | None = None) -> int:
             args.direction,
             script=args.script or TARGET_SCRIPT[args.direction],
             max_tokens=args.max_tokens,
+            roundtrip=args.roundtrip,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result["translation"])
         return 0

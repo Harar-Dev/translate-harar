@@ -17,6 +17,7 @@ imports are vendored in `harari_ctx/`.
   harar_web/            Flask adapter, service handlers, feedback ledger, UI
     backend.py          language codes -> harari_ctx.translate directions
     feedback.py         correct / suggest / decline -> suggestion ledger
+    cache.py            in-process LRU + TTL translation cache
     service.py          HTTP-agnostic request handlers
     server.py           thin Flask adapter
     web/                Harar UI (HTML, CSS, vanilla JS)
@@ -102,8 +103,12 @@ port 8080 and keeps the feedback ledger on the `translate-feedback` volume.
 | `POST` | `/suggest` | LibreTranslate-compatible alias for `suggest` |
 
 `/translate` accepts `q` (string or list), `source` (`en`, `am`, `har` or `auto`),
-`target` (`en` or `har`) and an optional `script` (`geez`, `latin`, `arabic`) for
-Harari output.
+`target` (`en` or `har`), an optional `script` (`geez`, `latin`, `arabic`) for
+Harari output, and an optional `roundtrip` (boolean, default `false`).
+
+`roundtrip` runs one extra reverse model call and reports a back-translation
+score. It is off by default because it doubles the model work; the published
+confidence can only reach `high` when it has run.
 
 ```sh
 curl -s http://127.0.0.1:8080/translate \
@@ -114,6 +119,16 @@ curl -s http://127.0.0.1:8080/translate \
 The response keeps the fork's `translatedText`, `alternatives` and
 `detectedLanguage` keys and adds a `harar` object with confidence, script,
 matched lexicon terms, round-trip score and the evidence behind the confidence.
+`harar.roundtrip` is `null` when the round trip did not run, and
+`harar.cached` is `true` when the answer came from the in-process cache.
+
+## Latency and caching
+
+Results are cached in-process by `(normalized text, direction, script)` with a
+one-hour TTL and LRU eviction (256 entries). The cache is per worker process and
+is skipped for empty or failed translations. The round trip is opt-in, and the
+lexicon indexes are built once per process. See
+[docs/latency.md](docs/latency.md) for the measured before/after numbers.
 
 Feedback is append-only JSONL; a correction never overwrites what the engine
 produced.

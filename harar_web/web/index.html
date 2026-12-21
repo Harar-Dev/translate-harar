@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>translate.harar.dev - Harari translation</title>
-  <meta name="description" content="Harari translation with evidence you can inspect: confidence, alternatives and matched lexicon terms.">
+  <title>translate.harar.dev - Harari translation with evidence</title>
+  <meta name="description" content="Translate between English, Amharic and Harari. Every answer shows its confidence, the lexicon terms it matched and the examples behind it.">
   <meta name="theme-color" content="#050505">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,93 +13,151 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="masthead">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div>
-        <h1>translate<span>.harar.dev</span></h1>
-        <p class="tagline">Harari translation with evidence you can inspect.</p>
-      </div>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="translate.harar.dev home">
+        <span class="brand-mark" aria-hidden="true">ሀ</span>
+        <span class="brand-name">translate<span class="brand-domain">.harar.dev</span></span>
+      </a>
+      <p class="header-note">Harari translation with evidence you can inspect.</p>
     </div>
   </header>
 
-  <main id="main" class="shell">
-    <section class="panel" aria-labelledby="compose-title">
-      <h2 id="compose-title" class="section-title">Translate</h2>
-
-      <div class="direction" role="group" aria-label="Translation direction">
-        <button class="direction-btn is-active" type="button" data-source="en" data-target="har" aria-pressed="true">English &rarr; Harari</button>
-        <button class="direction-btn" type="button" data-source="am" data-target="har" aria-pressed="false">Amharic &rarr; Harari</button>
-        <button class="direction-btn" type="button" data-source="har" data-target="en" aria-pressed="false">Harari &rarr; English</button>
+  <main id="main" class="page">
+    <section class="card composer" aria-labelledby="compose-title">
+      <div class="card-head">
+        <div>
+          <h1 id="compose-title">Translate</h1>
+          <p class="card-sub">English, Amharic or Harari. Confidence comes from the evidence, not from the model's opinion.</p>
+        </div>
       </div>
 
-      <div class="script-row" id="script-row" role="group" aria-label="Harari output script">
-        <span class="script-label">Harari script</span>
-        <button class="pill is-active" type="button" data-script="geez" aria-pressed="true">Ge'ez</button>
-        <button class="pill" type="button" data-script="latin" aria-pressed="false">Latin</button>
-        <button class="pill" type="button" data-script="arabic" aria-pressed="false">Arabic</button>
+      <div class="field">
+        <span class="field-label" id="direction-label">Direction</span>
+        <div class="segmented" role="group" aria-labelledby="direction-label">
+          <button class="seg-btn is-active" type="button" data-source="en" data-target="har" aria-pressed="true">
+            <span class="seg-long">English to Harari</span><span class="seg-short">EN to HAR</span>
+          </button>
+          <button class="seg-btn" type="button" data-source="am" data-target="har" aria-pressed="false">
+            <span class="seg-long">Amharic to Harari</span><span class="seg-short">AM to HAR</span>
+          </button>
+          <button class="seg-btn" type="button" data-source="har" data-target="en" aria-pressed="false">
+            <span class="seg-long">Harari to English</span><span class="seg-short">HAR to EN</span>
+          </button>
+        </div>
       </div>
 
-      <label class="field-label" for="source-text">Source text</label>
-      <textarea id="source-text" maxlength="4000" rows="5" spellcheck="false"
-        placeholder="Type or paste text here."></textarea>
-
-      <div class="compose-foot">
-        <span id="char-count" class="counter">0 / 4000</span>
-        <button id="translate-btn" class="primary" type="button">Translate</button>
+      <div class="field script-field" id="script-row">
+        <span class="field-label" id="script-label">Harari script</span>
+        <div class="pills" role="group" aria-labelledby="script-label">
+          <button class="pill is-active" type="button" data-script="geez" aria-pressed="true">Ge'ez</button>
+          <button class="pill" type="button" data-script="latin" aria-pressed="false">Latin</button>
+          <button class="pill" type="button" data-script="arabic" aria-pressed="false">Arabic</button>
+        </div>
+        <p class="field-hint" id="script-hint">Output script for the Harari side.</p>
       </div>
-      <p id="form-error" class="error" role="alert" hidden></p>
+
+      <div class="field">
+        <label class="field-label" for="source-text" id="source-label">Source text</label>
+        <textarea id="source-text" maxlength="4000" rows="5" spellcheck="false"
+          aria-describedby="char-count input-hint"
+          placeholder="Type English text to translate into Harari."></textarea>
+        <div class="field-foot">
+          <span id="char-count" class="counter">0 / 4000</span>
+          <span id="input-hint" class="hint">Enter to translate, Shift+Enter for a new line</span>
+        </div>
+      </div>
+
+      <div class="examples" aria-label="Example inputs">
+        <span class="examples-label">Try</span>
+        <button class="example-chip" type="button" data-text="the house is big">the house is big</button>
+        <button class="example-chip" type="button" data-text="house">house</button>
+        <button class="example-chip" type="button" data-text="my house">my house</button>
+      </div>
+
+      <div class="composer-actions">
+        <label class="switch">
+          <input id="roundtrip-toggle" class="switch-input" type="checkbox">
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span class="switch-text">Check round trip <span class="switch-hint">second model call, slower, can raise confidence</span></span>
+        </label>
+        <button id="translate-btn" class="button primary" type="button">Translate</button>
+      </div>
+      <p id="form-error" class="alert" role="alert" hidden></p>
     </section>
 
-    <section class="panel result" id="result" aria-live="polite" hidden>
-      <div class="result-head">
-        <h2 class="section-title">Translation</h2>
+    <section class="card result-card" id="result" aria-labelledby="result-title" aria-live="polite" aria-busy="false">
+      <div class="card-head result-head">
+        <h2 id="result-title">Translation</h2>
         <div class="badges">
-          <span id="script-badge" class="script-badge">Ge'ez</span>
-          <span id="confidence-badge" class="confidence low">low confidence</span>
+          <span id="script-badge" class="badge script" hidden>Ge'ez</span>
+          <span id="confidence-badge" class="badge confidence low" hidden>low confidence</span>
+          <span id="cached-badge" class="badge cached" hidden>cached</span>
         </div>
       </div>
 
-      <p id="translation" class="translation" lang="har"></p>
-
-      <div id="alternatives-wrap" class="alternatives" hidden>
-        <h3>Alternatives</h3>
-        <ul id="alternatives"></ul>
+      <div id="result-empty" class="result-empty">
+        <p>Nothing translated yet.</p>
+        <p class="muted">Write something above, or pick an example, and the translation will appear here with its evidence.</p>
       </div>
 
-      <dl class="evidence" id="evidence"></dl>
-      <p id="notes" class="notes"></p>
-
-      <div class="feedback" role="group" aria-label="Feedback on this translation">
-        <button class="ghost" type="button" data-action="correct">Correct</button>
-        <button class="ghost" type="button" data-action="suggest">Suggest</button>
-        <button class="ghost danger" type="button" data-action="decline">Decline</button>
+      <div id="result-loading" class="result-loading" hidden>
+        <div class="loading-bar" aria-hidden="true"><span></span></div>
+        <p id="loading-text" class="loading-text" aria-hidden="true">Translating... 0s</p>
+        <p class="sr-only" role="status">Translating. This can take a few seconds.</p>
+        <p class="muted">One model call goes out with the matched lexicon terms and the nearest examples.</p>
       </div>
 
-      <div id="feedback-editor" class="feedback-editor" hidden>
-        <label class="field-label" for="feedback-text">Your translation</label>
-        <textarea id="feedback-text" rows="3"></textarea>
-        <div class="feedback-actions">
-          <button id="feedback-send" class="primary" type="button">Send</button>
-          <button id="feedback-cancel" class="ghost" type="button">Cancel</button>
+      <div id="result-body" hidden>
+        <p id="translation" class="translation"></p>
+        <p id="translation-meta" class="translation-meta"></p>
+
+        <p id="notes" class="notes" hidden></p>
+
+        <div id="alternatives-wrap" class="block" hidden>
+          <h3 class="block-title">Alternatives</h3>
+          <div id="alternatives" class="chips"></div>
+          <p class="block-hint">Pick one to suggest it as the better translation.</p>
         </div>
+
+        <dl id="evidence" class="evidence"></dl>
+
+        <div id="terms-wrap" class="block" hidden>
+          <h3 class="block-title">Matched terms</h3>
+          <ul id="terms" class="term-list"></ul>
+        </div>
+
+        <div class="feedback" role="group" aria-label="Feedback on this translation">
+          <span class="feedback-label">Was this right?</span>
+          <button class="button ghost" type="button" data-action="correct">Correct</button>
+          <button class="button ghost" type="button" data-action="suggest">Suggest</button>
+          <button class="button ghost danger" type="button" data-action="decline">Decline</button>
+        </div>
+
+        <div id="feedback-editor" class="feedback-editor" hidden>
+          <label class="field-label" for="feedback-text" id="feedback-label">Your translation</label>
+          <textarea id="feedback-text" rows="3"></textarea>
+          <div class="feedback-actions">
+            <button id="feedback-send" class="button primary" type="button">Send</button>
+            <button id="feedback-cancel" class="button ghost" type="button">Cancel</button>
+          </div>
+        </div>
+        <p id="feedback-status" class="status" role="status"></p>
       </div>
-      <p id="feedback-status" class="status" role="status"></p>
     </section>
 
-    <section class="panel history" aria-labelledby="history-title">
-      <div class="history-head">
-        <h2 id="history-title" class="section-title">Recent</h2>
-        <button id="clear-history" class="link" type="button">Clear</button>
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="card-head history-head">
+        <h2 id="history-title">Recent</h2>
+        <button id="clear-history" class="link-button" type="button">Clear</button>
       </div>
-      <ul id="history-list" class="history-list">
-        <li class="empty">Nothing yet.</li>
-      </ul>
+      <ul id="history-list" class="history-list"></ul>
     </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <p>Harari Context Engine. Corrections go to an append-only ledger for review.</p>
+    <p><a href="https://harar.dev">harar.dev</a> · <a href="https://dictionary.harar.dev">dictionary</a> · <a href="https://corpus.harar.dev">corpus</a></p>
   </footer>
 
   <script src="/assets/harar.js"></script>

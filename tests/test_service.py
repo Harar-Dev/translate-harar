@@ -37,11 +37,13 @@ class FakeBackend:
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
         self.calls: list[tuple] = []
+        self.roundtrips: list[bool] = []
 
-    def translate(self, text, source, target, *, script=None):
+    def translate(self, text, source, target, *, script=None, roundtrip=False):
         if self.error:
             raise self.error
         self.calls.append((text, source, target, script))
+        self.roundtrips.append(roundtrip)
         used_source = "en" if source == "auto" else source
         return TranslationOutcome(
             result=dict(RESULT),
@@ -66,6 +68,14 @@ class TranslateHandlerTest(unittest.TestCase):
         backend = FakeBackend()
         handle_translate(backend, {"q": "water", "source": "en", "target": "har", "script": "arabic"})
         self.assertEqual(backend.calls[0][3], "arabic")
+
+    def test_roundtrip_defaults_off_and_is_forwarded_when_set(self) -> None:
+        backend = FakeBackend()
+        handle_translate(backend, {"q": "water", "source": "en", "target": "har"})
+        handle_translate(
+            backend, {"q": "water", "source": "en", "target": "har", "roundtrip": "true"}
+        )
+        self.assertEqual(backend.roundtrips, [False, True])
 
     def test_missing_target(self) -> None:
         status, body = handle_translate(FakeBackend(), {"q": "water"})

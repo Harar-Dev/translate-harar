@@ -39,9 +39,17 @@ def _add_routing(body: dict, outcome) -> dict:
             "source": outcome.source,
             "target": outcome.target,
             "targetScript": outcome.script,
+            "cached": outcome.cached,
         }
     )
     return body
+
+
+def _as_bool(value) -> bool:
+    """Accept JSON booleans and the string forms a form post can carry."""
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(value)
 
 
 def handle_translate(backend: HararBackend, payload: dict) -> tuple[int, dict]:
@@ -49,11 +57,16 @@ def handle_translate(backend: HararBackend, payload: dict) -> tuple[int, dict]:
 
     A batch keeps the LibreTranslate convention: one entry per input, in the
     same order, under each response key.
+
+    ``roundtrip`` is opt-in: it runs one extra reverse model call and lets the
+    confidence reach "high".  Off by default so the common request pays for one
+    model call, not two.
     """
     text = payload.get("q", payload.get("text"))
     target = (payload.get("target") or "").strip().lower()
     source = (payload.get("source") or "auto").strip().lower()
     script = payload.get("script")
+    roundtrip = _as_bool(payload.get("roundtrip", False))
     if not target:
         return 400, {"error": "missing target language"}
     if text is None or text == "":
@@ -67,7 +80,11 @@ def handle_translate(backend: HararBackend, payload: dict) -> tuple[int, dict]:
     outcomes = []
     for item in texts:
         try:
-            outcomes.append(backend.translate(item, source, target, script=script))
+            outcomes.append(
+                backend.translate(
+                    item, source, target, script=script, roundtrip=roundtrip
+                )
+            )
         except DirectionError as exc:
             return 400, {"error": str(exc)}
         except Exception as exc:  # engine failures are reported, never hidden

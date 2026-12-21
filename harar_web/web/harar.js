@@ -1,15 +1,32 @@
 /*
  * translate.harar.dev front end.
- * Vanilla JS on purpose: the page is one screen, and the vendored upstream UI
- * is Vue 2 + Materialize, which we replace rather than extend.  All rendering
- * uses textContent, so engine output can never inject markup.
+ * Vanilla JS on purpose: the page is one screen.  All rendering uses
+ * textContent, so engine output can never inject markup.
  */
 (() => {
   "use strict";
 
   const HISTORY_KEY = "harar.translate.history.v1";
+  const ROUNDTRIP_KEY = "harar.translate.roundtrip";
   const MAX_HISTORY = 8;
   const SCRIPT_LABEL = { geez: "Ge'ez", latin: "Latin", arabic: "Arabic" };
+  const DIRECTIONS = {
+    "en-har": {
+      source: "English text",
+      placeholder: "Type English text to translate into Harari.",
+      examples: ["the house is big", "house", "my house"],
+    },
+    "am-har": {
+      source: "Amharic text",
+      placeholder: "Type Amharic text to translate into Harari.",
+      examples: ["ቤት", "ውሃ", "ትልቅ ቤት"],
+    },
+    "har-en": {
+      source: "Harari text",
+      placeholder: "Type Harari text to translate into English.",
+      examples: ["ገር ሲን", "ሚይ", "ትልቅ ገር ሲን"],
+    },
+  };
 
   const state = {
     source: "en",
@@ -17,24 +34,39 @@
     script: "geez",
     last: null,
     feedbackAction: null,
+    busy: false,
+    startedAt: 0,
+    timer: null,
   };
 
   const $ = (id) => document.getElementById(id);
   const els = {
     source: $("source-text"),
+    sourceLabel: $("source-label"),
     translateBtn: $("translate-btn"),
     charCount: $("char-count"),
     formError: $("form-error"),
     scriptRow: $("script-row"),
+    scriptHint: $("script-hint"),
+    roundtrip: $("roundtrip-toggle"),
     result: $("result"),
+    resultEmpty: $("result-empty"),
+    resultLoading: $("result-loading"),
+    resultBody: $("result-body"),
+    loadingText: $("loading-text"),
     translation: $("translation"),
+    translationMeta: $("translation-meta"),
     scriptBadge: $("script-badge"),
     confidenceBadge: $("confidence-badge"),
+    cachedBadge: $("cached-badge"),
     alternativesWrap: $("alternatives-wrap"),
     alternatives: $("alternatives"),
     evidence: $("evidence"),
+    termsWrap: $("terms-wrap"),
+    terms: $("terms"),
     notes: $("notes"),
     feedbackEditor: $("feedback-editor"),
+    feedbackLabel: $("feedback-label"),
     feedbackText: $("feedback-text"),
     feedbackSend: $("feedback-send"),
     feedbackCancel: $("feedback-cancel"),
@@ -46,35 +78,71 @@
   const direction = () => `${state.source}-${state.target}`;
   const scriptLabel = (script) => SCRIPT_LABEL[script] || script || "Latin";
   const isRtl = (script) => script === "arabic";
+  const pct = (value) => `${Math.round(Number(value) * 100)}%`;
 
-  function setError(message) {
+  function setError(message, kind) {
     els.formError.textContent = message || "";
     els.formError.hidden = !message;
+    els.formError.className = `alert ${kind === "warn" ? "warn" : ""}`.trim();
   }
 
   function setStatus(message) {
     els.feedbackStatus.textContent = message || "";
   }
 
+  function elapsedSeconds() {
+    return Math.max(0, Math.floor((performance.now() - state.startedAt) / 1000));
+  }
+
+  function paintElapsed() {
+    const seconds = elapsedSeconds();
+    els.loadingText.textContent = `Translating... ${seconds}s`;
+    els.translateBtn.textContent = `Translating ${seconds}s`;
+  }
+
   function setBusy(busy) {
+    state.busy = busy;
     els.translateBtn.disabled = busy;
-    els.translateBtn.textContent = busy ? "Translating..." : "Translate";
+    els.result.setAttribute("aria-busy", String(busy));
+    if (busy) {
+      state.startedAt = performance.now();
+      els.resultEmpty.hidden = true;
+      els.resultBody.hidden = true;
+      els.resultLoading.hidden = false;
+      paintElapsed();
+      clearInterval(state.timer);
+      state.timer = setInterval(paintElapsed, 250);
+      return;
+    }
+    clearInterval(state.timer);
+    state.timer = null;
+    els.resultLoading.hidden = true;
+    els.translateBtn.textContent = "Translate";
+    if (els.resultBody.hidden) els.resultEmpty.hidden = false;
   }
 
   function updateCharCount() {
     els.charCount.textContent = `${els.source.value.length} / 4000`;
   }
 
+  function currentDirectionInfo() {
+    return DIRECTIONS[direction()] || DIRECTIONS["en-har"];
+  }
+
   function syncScriptRow() {
     const harariOutput = state.target === "har";
     els.scriptRow.classList.toggle("is-disabled", !harariOutput);
+    els.scriptHint.textContent = harariOutput
+      ? "Output script for the Harari translation."
+      : "English output is Latin. This pill only applies to Harari output.";
     els.scriptRow.querySelectorAll(".pill").forEach((pill) => {
       pill.disabled = !harariOutput;
+      pill.setAttribute("aria-disabled", String(!harariOutput));
     });
   }
 
   function syncDirectionButtons() {
-    document.querySelectorAll(".direction-btn").forEach((btn) => {
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
       const active = btn.dataset.source === state.source && btn.dataset.target === state.target;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", String(active));
@@ -83,17 +151,47 @@
   }
 
   function syncScriptButtons() {
+    const shown = state.target === "har" ? state.script : "latin";
     els.scriptRow.querySelectorAll(".pill").forEach((pill) => {
-      const active = pill.dataset.script === state.script;
+      const active = pill.dataset.script === shown;
       pill.classList.toggle("is-active", active);
       pill.setAttribute("aria-pressed", String(active));
     });
   }
 
+  function syncComposerCopy() {
+    const info = currentDirectionInfo();
+    els.sourceLabel.textContent = info.source;
+    els.source.placeholder = info.placeholder;
+    document.querySelectorAll(".example-chip").forEach((chip, index) => {
+      const text = info.examples[index] || "";
+      chip.textContent = text;
+      chip.dataset.text = text;
+      chip.hidden = !text;
+    });
+    syncDirectionButtons();
+    syncScriptButtons();
+  }
+
+  function describeError(status, raw) {
+    const message = (raw || "").trim();
+    if (status === 429 || /429|rate.?limit/i.test(message)) {
+      return { kind: "warn", text: "The engine is rate limited right now. Wait a moment and try again." };
+    }
+    if (status >= 500) {
+      return { kind: "error", text: "The translation engine is unavailable right now. Try again in a moment." };
+    }
+    if (status === 400) {
+      return { kind: "error", text: message || "That request was not valid." };
+    }
+    return { kind: "error", text: message || `Request failed (${status}).` };
+  }
+
   async function translateText() {
+    if (state.busy) return;
     const text = els.source.value.trim();
     if (!text) {
-      setError("Enter text to translate.");
+      setError("Enter some text first.");
       els.source.focus();
       return;
     }
@@ -109,17 +207,29 @@
           source: state.source,
           target: state.target,
           script: state.target === "har" ? state.script : undefined,
+          roundtrip: els.roundtrip.checked,
         }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+      if (!response.ok) {
+        const described = describeError(response.status, body.error);
+        setError(described.text, described.kind);
+        return;
+      }
       renderResult(body, text);
       remember(body, text);
     } catch (error) {
-      setError(error.message || "Translation failed.");
+      setError("Could not reach the translation engine. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function dictionaryHref(term) {
+    if (term.lexeme_id) {
+      return `https://dictionary.harar.dev/#/entry/${encodeURIComponent(term.lexeme_id)}`;
+    }
+    return `https://dictionary.harar.dev/#/search/${encodeURIComponent(term.term || "")}`;
   }
 
   function renderResult(body, input) {
@@ -127,29 +237,67 @@
     const script = harar.script || harar.targetScript || (state.target === "har" ? state.script : "latin");
     const translation = body.translatedText || "";
 
-    els.translation.textContent = translation || "No translation returned.";
-    els.translation.className = `translation script-${script}`;
+    if (translation) {
+      els.translation.textContent = translation;
+      els.translation.className = `translation script-${script}`;
+    } else {
+      els.translation.textContent = "No supported translation yet.";
+      els.translation.className = "translation is-gap";
+    }
     els.translation.dir = isRtl(script) ? "rtl" : "ltr";
     els.translation.lang = state.target === "en" ? "en" : "har";
+
+    els.translationMeta.textContent = `${harar.direction || direction()} · ${scriptLabel(script)} output`;
+
     els.scriptBadge.textContent = scriptLabel(script);
+    els.scriptBadge.hidden = !translation;
 
     const confidence = String(harar.confidence || "low").toLowerCase();
-    els.confidenceBadge.textContent = `${confidence} confidence`;
-    els.confidenceBadge.className = `confidence ${confidence}`;
+    els.confidenceBadge.textContent = translation ? `${confidence} confidence` : "no evidence";
+    els.confidenceBadge.className = `badge confidence ${confidence}`;
+    els.confidenceBadge.hidden = false;
+
+    els.cachedBadge.hidden = harar.cached !== true;
 
     const alternatives = Array.isArray(body.alternatives) ? body.alternatives.filter(Boolean) : [];
     els.alternativesWrap.hidden = alternatives.length === 0;
     els.alternatives.replaceChildren(
       ...alternatives.map((alt) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = isRtl(script) ? "chip rtl" : "chip";
+        chip.textContent = alt;
+        chip.title = "Suggest this alternative";
+        chip.addEventListener("click", () => openFeedback("suggest", alt));
+        return chip;
+      })
+    );
+
+    const terms = Array.isArray(harar.matchedTerms) ? harar.matchedTerms : [];
+    els.termsWrap.hidden = terms.length === 0;
+    els.terms.replaceChildren(
+      ...terms.map((term) => {
         const li = document.createElement("li");
-        li.textContent = alt;
-        if (isRtl(script)) li.className = "rtl";
+        const link = document.createElement("a");
+        link.href = dictionaryHref(term);
+        link.target = "_blank";
+        link.rel = "noopener";
+        const form = document.createElement("span");
+        form.className = "term-form";
+        form.textContent = term.term || term.lexeme_id || "term";
+        const gloss = document.createElement("span");
+        gloss.className = "term-gloss";
+        gloss.textContent = term.gloss || "open in dictionary";
+        link.append(form, gloss);
+        li.append(link);
         return li;
       })
     );
 
-    renderEvidence(harar);
+    renderEvidence(harar, terms);
     els.notes.textContent = harar.notes || "";
+    els.notes.hidden = !harar.notes;
+
     els.feedbackEditor.hidden = true;
     els.feedbackText.value = "";
     setStatus("");
@@ -164,27 +312,33 @@
       response: body,
       ts: Date.now(),
     };
-    els.result.hidden = false;
+
+    els.resultEmpty.hidden = true;
+    els.resultLoading.hidden = true;
+    els.resultBody.hidden = false;
   }
 
-  function renderEvidence(harar) {
+  function renderEvidence(harar, terms) {
     const rows = [];
-    const terms = harar.matchedTerms || [];
-    if (terms.length) {
-      rows.push(["Matched terms", terms.map((t) => `${t.term} (${t.gloss})`).join(", ")]);
-    }
     const evidence = harar.evidence || {};
     if (typeof evidence.term_coverage === "number") {
-      rows.push(["Term coverage", `${Math.round(evidence.term_coverage * 100)}%`]);
+      rows.push(["Term coverage", `${pct(evidence.term_coverage)} of content words matched the lexicon`]);
     }
-    if (typeof evidence.examples === "number") {
-      rows.push(["Examples used", String(evidence.examples)]);
+    if (terms.length) {
+      rows.push(["Matched terms", `${terms.length} lexicon ${terms.length === 1 ? "term" : "terms"} cited`]);
     }
+    if (typeof evidence.examples === "number" && evidence.examples > 0) {
+      rows.push(["Examples", `${evidence.examples} parallel ${evidence.examples === 1 ? "example" : "examples"} ranked`]);
+    }
+    if (typeof evidence.best_example_score === "number" && evidence.best_example_score > 0) {
+      rows.push(["Best example", `${pct(evidence.best_example_score)} token overlap`]);
+    }
+    // Only when it actually ran: the round trip is opt-in.
     if (typeof harar.roundtrip === "number") {
-      rows.push(["Round trip", `${Math.round(harar.roundtrip * 100)}%`]);
+      rows.push(["Round trip", `${pct(harar.roundtrip)} back-translation match`]);
     }
     if (harar.modelConfidence) {
-      rows.push(["Model self-report", harar.modelConfidence]);
+      rows.push(["Model estimate", `${harar.modelConfidence} (not used for the published confidence)`]);
     }
     els.evidence.replaceChildren(
       ...rows.flatMap(([label, value]) => {
@@ -197,7 +351,7 @@
     );
   }
 
-  function openFeedback(action) {
+  function openFeedback(action, prefill) {
     if (!state.last) return;
     state.feedbackAction = action;
     setStatus("");
@@ -206,8 +360,12 @@
       return;
     }
     els.feedbackEditor.hidden = false;
-    els.feedbackText.value = action === "correct" ? state.last.response.translatedText || "" : "";
+    els.feedbackLabel.textContent =
+      action === "correct" ? "Confirm or edit the translation" : "Suggest a better translation";
+    const base = prefill !== undefined ? prefill : state.last.response.translatedText || "";
+    els.feedbackText.value = base;
     els.feedbackText.focus();
+    els.feedbackText.select();
   }
 
   async function sendFeedback(suggestion) {
@@ -232,7 +390,7 @@
       if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
       setStatus(
         state.feedbackAction === "decline"
-          ? "Decline recorded."
+          ? "Decline recorded. Thank you."
           : "Correction recorded. Thank you."
       );
       els.feedbackEditor.hidden = true;
@@ -285,8 +443,7 @@
     state.source = item.source || "en";
     state.target = item.target || "har";
     state.script = item.script || "geez";
-    syncDirectionButtons();
-    syncScriptButtons();
+    syncComposerCopy();
     els.source.value = item.input || "";
     updateCharCount();
     renderResult(item.response || {}, item.input || "");
@@ -299,7 +456,7 @@
     if (!items.length) {
       const li = document.createElement("li");
       li.className = "empty";
-      li.textContent = "Nothing yet.";
+      li.textContent = "Nothing yet. Translations you make will appear here.";
       els.historyList.append(li);
       return;
     }
@@ -315,11 +472,11 @@
 
       const output = document.createElement("span");
       output.className = "h-output";
-      output.textContent = (item.response && item.response.translatedText) || "";
+      output.textContent = (item.response && item.response.translatedText) || "No supported translation";
 
       const meta = document.createElement("span");
       meta.className = "h-meta";
-      meta.textContent = `${item.direction || ""} - ${scriptLabel(item.script)}`;
+      meta.textContent = `${item.direction || ""} · ${scriptLabel(item.script)}`;
 
       btn.append(input, output, meta);
       btn.addEventListener("click", () => restoreHistory(item));
@@ -328,11 +485,12 @@
     }
   }
 
-  document.querySelectorAll(".direction-btn").forEach((btn) => {
+  document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.source = btn.dataset.source;
       state.target = btn.dataset.target;
-      syncDirectionButtons();
+      syncComposerCopy();
+      els.source.focus();
     });
   });
 
@@ -344,11 +502,23 @@
     });
   });
 
+  document.querySelectorAll(".example-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      els.source.value = chip.dataset.text || "";
+      updateCharCount();
+      els.source.focus();
+    });
+  });
+
   els.translateBtn.addEventListener("click", translateText);
 
   els.source.addEventListener("input", updateCharCount);
   els.source.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") translateText();
+    if (event.isComposing) return;
+    if (event.key !== "Enter") return;
+    if (event.shiftKey) return; // newline
+    event.preventDefault();
+    translateText();
   });
 
   document.querySelectorAll("[data-action]").forEach((btn) => {
@@ -363,13 +533,26 @@
     setStatus("");
   });
 
+  els.roundtrip.addEventListener("change", () => {
+    try {
+      localStorage.setItem(ROUNDTRIP_KEY, els.roundtrip.checked ? "1" : "0");
+    } catch {
+      /* Preference only. */
+    }
+  });
+
   els.clearHistory.addEventListener("click", () => {
     writeHistory([]);
     renderHistory();
   });
 
-  syncDirectionButtons();
-  syncScriptButtons();
+  try {
+    els.roundtrip.checked = localStorage.getItem(ROUNDTRIP_KEY) === "1";
+  } catch {
+    /* Default off. */
+  }
+
+  syncComposerCopy();
   updateCharCount();
   renderHistory();
 })();

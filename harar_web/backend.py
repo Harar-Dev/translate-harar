@@ -18,7 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from harari_ctx.normalize import normalize  # noqa: E402
 from harari_ctx.translate import ALLOWED_SCRIPTS, translate as engine_translate  # noqa: E402
+
+from .cache import TranslationCache  # noqa: E402
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": {"name": "English", "script": "latin"},
@@ -98,6 +101,7 @@ class TranslationOutcome:
     target: str
     direction: str
     script: str
+    cached: bool = False
 
 
 class HararBackend:
@@ -106,15 +110,20 @@ class HararBackend:
     ``translate_fn`` and ``resources`` are injectable so tests can use a fake
     engine and no network.  In production the defaults are the real engine and
     the committed lexicon/parallel/grammar artifacts.
+
+    ``cache`` is an in-process LRU keyed by (normalized text, direction,
+    script); pass a fresh one in tests, keep the default in a server process.
     """
 
     def __init__(
         self,
         translate_fn: Callable[..., dict] = engine_translate,
         resources: object | None = None,
+        cache: TranslationCache | None = None,
     ) -> None:
         self._translate = translate_fn
         self._resources = resources
+        self._cache = cache if cache is not None else TranslationCache()
 
     def translate(
         self,
@@ -123,6 +132,7 @@ class HararBackend:
         target: str,
         *,
         script: str | None = None,
+        roundtrip: bool = False,
     ) -> TranslationOutcome:
         if not isinstance(text, str) or not text.strip():
             raise DirectionError("text is empty")
@@ -132,16 +142,33 @@ class HararBackend:
             source = detect_source(text, target)
         direction = direction_for(source, target)
         resolved = resolve_script(direction, script)
-        kwargs = {}
+        key = (normalize(text), direction, resolved)
+        hit = self._cache.get(key, roundtrip=roundtrip)
+        if hit is not None:
+            return TranslationOutcome(
+                result=hit,
+                source=source,
+                target=target,
+                direction=direction,
+                script=resolved,
+                cached=True,
+            )
+        kwargs = {"roundtrip": roundtrip}
         if self._resources is not None:
             kwargs["resources"] = self._resources
         result = self._translate(text, direction, script=resolved, **kwargs)
+        # Cache only real translations: an honest gap or an engine error should
+        # get another chance next time instead of being pinned for the TTL.
+        notes = str(result.get("notes") or "")
+        if result.get("translation") and not notes.startswith("engine error"):
+            self._cache.put(key, result, roundtrip=roundtrip)
         return TranslationOutcome(
             result=result,
             source=source,
             target=target,
             direction=direction,
             script=resolved,
+            cached=False,
         )
 
 

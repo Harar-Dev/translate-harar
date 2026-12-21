@@ -36,7 +36,7 @@ RESULT = {
 
 
 class FakeBackend:
-    def translate(self, text, source, target, *, script=None):
+    def translate(self, text, source, target, *, script=None, roundtrip=False):
         used = "en" if source == "auto" else source
         return TranslationOutcome(
             result=dict(RESULT),
@@ -67,6 +67,8 @@ class RoutesTest(unittest.TestCase):
         try:
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"translate.harar.dev", response.data)
+            self.assertIn(b'id="roundtrip-toggle"', response.data)
+            self.assertIn(b'id="cached-badge"', response.data)
         finally:
             response.close()
 
