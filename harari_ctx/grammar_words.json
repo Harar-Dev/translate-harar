@@ -1,0 +1,289 @@
+{
+ "meta": {
+  "authority": "results/grammar_reference.json in the harari-context-engine repository",
+  "note": "Only English function words with an attested Harari cell are listed. A missing form is a gap, never a guess. Sources cite the section index and the grammar locator."
+ },
+ "words": [
+  {
+   "en": "I",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[0] (I): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4765",
+   "harari": "an"
+  },
+  {
+   "en": "we",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[1] (we): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text lines 4767, 4854",
+   "harari": "enach",
+   "note": "the source also lists inach"
+  },
+  {
+   "en": "you",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[2] (you (masculine singular)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4770; grammar_reference.json pronouns[3] (you (feminine singular)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4771; grammar_reference.json pronouns[4] (you (plural)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4772",
+   "candidates": [
+    "akhakh",
+    "akhash",
+    "akhakhach"
+   ],
+   "note": "masculine, feminine and plural subject forms; person is not resolved"
+  },
+  {
+   "en": "he",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[5] (he): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4776",
+   "harari": "azo"
+  },
+  {
+   "en": "she",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[6] (she): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4777",
+   "harari": "azze"
+  },
+  {
+   "en": "they",
+   "kind": "pronoun",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[7] (they): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 90; text line 4778",
+   "harari": "azeyach"
+  },
+  {
+   "en": "this",
+   "kind": "demonstrative",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[27] (this (masculine)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 96; text lines 5088, 5183; grammar_reference.json pronouns[28] (this (feminine)): dataset.slim.json (Leslau 1963), entries 'ətta', 'atta' (p. 35); Breakdown p. 96 text line 5088",
+   "candidates": [
+    "yi",
+    "atta"
+   ],
+   "note": "masculine and feminine demonstratives; gender is not resolved"
+  },
+  {
+   "en": "these",
+   "kind": "demonstrative",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[29] (these): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 96; text lines 5089, 5187",
+   "harari": "hiyach"
+  },
+  {
+   "en": "that",
+   "kind": "demonstrative",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[30] (that (masculine)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 96; text lines 5088, 5185",
+   "harari": "ya",
+   "note": "masculine singular; no feminine or neuter form is listed"
+  },
+  {
+   "en": "those",
+   "kind": "demonstrative",
+   "role": "function",
+   "source": "grammar_reference.json pronouns[31] (those): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 96; text line 5189",
+   "harari": "yaach"
+  },
+  {
+   "en": "my",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[10] (my (possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5046 (kitabe 'my book'); cf. Gleanings p. 155 line 298",
+   "harari": "-e"
+  },
+  {
+   "en": "our",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[11] (our (possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text lines 5029, 5047 (kitabzina); Gleanings p. 155 line 299 (-zina, -zinia)",
+   "harari": "-zina"
+  },
+  {
+   "en": "his",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[15] (his (possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5053 (garzo); Gleanings p. 155 line 288 (-zo)",
+   "harari": "-zo"
+  },
+  {
+   "en": "her",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[16] (her (possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5041 (garze); Gleanings p. 155 line 291 (-ze)",
+   "harari": "-ze"
+  },
+  {
+   "en": "their",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[17] (their (possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5040 (gar ziyo); Gleanings p. 155 line 289 (-ziyu)",
+   "harari": "-ziyu"
+  },
+  {
+   "en": "your",
+   "kind": "possessive-suffix",
+   "role": "suffix",
+   "source": "grammar_reference.json pronouns[12] (your (masculine singular, possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5049 (kitabkha); Gleanings p. 155 line 293 (-xa); grammar_reference.json pronouns[13] (your (feminine singular, possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5050 (kitabkhash); Gleanings p. 155 line 296 (-xas); grammar_reference.json pronouns[14] (your (plural, possessive suffix)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 94; text line 5051 (kitabkho); Gleanings p. 155 line 294 (-xo)",
+   "candidates": [
+    "-kha",
+    "-khash",
+    "-kho"
+   ],
+   "note": "masculine, feminine and plural possessive suffixes; person is not resolved"
+  },
+  {
+   "en": "I am",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[32] (I am): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text lines 3264-3266",
+   "harari": "tegn"
+  },
+  {
+   "en": "we are",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[33] (we are): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text lines 3267-3269",
+   "harari": "tena"
+  },
+  {
+   "en": "he is",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[37] (he is): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3271",
+   "harari": "ta"
+  },
+  {
+   "en": "she is",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[38] (she is): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3273",
+   "harari": "te"
+  },
+  {
+   "en": "they are",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[39] (they are): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3275",
+   "harari": "teyu"
+  },
+  {
+   "en": "I was",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[48] (I was): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3303",
+   "harari": "narkhu"
+  },
+  {
+   "en": "we were",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[49] (we were): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3305",
+   "harari": "narna"
+  },
+  {
+   "en": "he was",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[53] (he was): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3311",
+   "harari": "nara"
+  },
+  {
+   "en": "she was",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[54] (she was): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3312",
+   "harari": "narti"
+  },
+  {
+   "en": "they were",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[55] (they were): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3313",
+   "harari": "naru"
+  },
+  {
+   "en": "I am not",
+   "kind": "negative-copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[56] (I am not): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 33; text line 1929",
+   "harari": "altegnum"
+  },
+  {
+   "en": "we are not",
+   "kind": "negative-copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[57] (we are not): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 33; text line 1932",
+   "harari": "altenam"
+  },
+  {
+   "en": "you are",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[34] (you are (m.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text lines 3276-3277; grammar_reference.json verbs[35] (you are (f.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text lines 3278-3279; grammar_reference.json verbs[36] (you are (pl.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text lines 3280-3282",
+   "candidates": [
+    "tekh",
+    "tesh",
+    "tekhu"
+   ],
+   "note": "masculine, feminine and plural forms; person is not resolved"
+  },
+  {
+   "en": "you were",
+   "kind": "copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[50] (you were (m.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3307; grammar_reference.json verbs[51] (you were (f.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3308; grammar_reference.json verbs[52] (you were (pl.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3309 (duplicates 1sg form; possibly -khum truncated)",
+   "candidates": [
+    "narkhi",
+    "narshi",
+    "narkhu"
+   ],
+   "note": "masculine, feminine and plural forms; person is not resolved"
+  },
+  {
+   "en": "you are not",
+   "kind": "negative-copula",
+   "role": "function",
+   "source": "grammar_reference.json verbs[58] (you are not (m.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 33; text line 1935; grammar_reference.json verbs[59] (you are not (f.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 33; text line 1937; grammar_reference.json verbs[60] (you are not (pl.)): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 33; text line 1940",
+   "candidates": [
+    "altekhum",
+    "alteshum",
+    "althkhum"
+   ],
+   "note": "masculine, feminine and plural forms; person is not resolved"
+  },
+  {
+   "en": "there is",
+   "kind": "existential",
+   "role": "function",
+   "source": "grammar_reference.json verbs[45] (he is (present) / there is): BreakdownHarariGrammerEH.pdf (Ali Naji, 2012), p. 61; text line 3298",
+   "harari": "hal"
+  }
+ ],
+ "gaps": {
+  "the": "definite article: no determiner is attested in grammar_reference.json; omitted",
+  "a": "indefinite article: no determiner is attested in grammar_reference.json; omitted",
+  "an": "indefinite article: no determiner is attested in grammar_reference.json; omitted",
+  "did": "past-tense auxiliary: no English-style tense auxiliary is attested; tense marker dropped",
+  "do": "present-tense auxiliary: no English-style tense auxiliary is attested; tense marker dropped",
+  "does": "present-tense auxiliary: no English-style tense auxiliary is attested; tense marker dropped",
+  "will": "future auxiliary: no future marker is attested in grammar_reference.json",
+  "would": "modal auxiliary: no modal marker is attested in grammar_reference.json",
+  "can": "modal auxiliary: no modal marker is attested in grammar_reference.json",
+  "could": "modal auxiliary: no modal marker is attested in grammar_reference.json",
+  "should": "modal auxiliary: no modal marker is attested in grammar_reference.json",
+  "is": "copula: several forms are attested (ta, te, teyu, hal, halti, halu); subject agreement is not resolved",
+  "are": "copula: several forms are attested (tena, tekh, tesh, tekhu, teyu); subject agreement is not resolved",
+  "was": "past copula: several forms are attested (narkhu, narna, nara, narti, naru); subject agreement is not resolved",
+  "were": "past copula: several forms are attested (narkhu, narna, narkhi, narshi, naru); subject agreement is not resolved",
+  "not": "standalone negation: only the negative copula is attested (altegnum, altenam, altekhum, alteshum, althkhum)",
+  "its": "possessive: no possessive suffix for a non-human third person is attested",
+  "when": "question word: not attested in grammar_reference.json",
+  "which": "question word: not attested in grammar_reference.json",
+  "why": "question word: not attested in grammar_reference.json",
+  "how": "question word: not attested in grammar_reference.json",
+  "who": "question word: not attested in grammar_reference.json",
+  "what": "question word: not attested in grammar_reference.json",
+  "where": "question word: not attested in grammar_reference.json"
+ }
+}

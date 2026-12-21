@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .client import complete
+from .function_words import DEFAULT_GRAMMAR_WORDS, FunctionWords, load_function_words
 from .normalize import normalize
 
 # ---------------------------------------------------------------------------
@@ -58,6 +59,9 @@ MAX_TERMS = 40
 MAX_ALTERNATIVES = 3
 MAX_FORM_POSTINGS = 40
 MAX_GLOSS_PER_TOKEN = 4
+# best_match ranks postings itself, so it must see more than the prompt's cap:
+# a common gloss word can otherwise push the real head lexeme out of the list.
+MAX_MATCH_POSTINGS = 48
 
 ALLOWED_SCRIPTS = ("geez", "latin", "arabic")
 CONFIDENCE_LEVELS = ("high", "medium", "low")
@@ -99,6 +103,21 @@ _APOSTROPHES = str.maketrans("", "", "'’‘`´")
 # listed in the grammar reference.  Anything else is a reason to refuse, not a
 # reason to silently drop meaning.
 _ARTICLE_TOKENS = frozenset({"a", "an", "the"})
+# Closed-class words that are neither content nor in the grammar layer: an
+# unmatched one is a labelled gap, not a reason to refuse.
+_QUESTION_WORDS = frozenset(
+    {"what", "who", "whom", "whose", "where", "when", "which", "why", "how"}
+)
+# Object and reflexive pronouns are function words too; the grammar reference
+# only attests subject and possessive pronouns, so an unmatched one is a gap.
+_EXTRA_FUNCTION_WORDS = frozenset(
+    {
+        "me", "him", "us", "mine", "yours", "hers", "ours", "theirs",
+        "myself", "yourself", "himself", "herself", "itself", "ourselves",
+        "yourselves", "themselves",
+    }
+)
+_FUNCTION_WORDS = STOPWORDS | _QUESTION_WORDS | _EXTRA_FUNCTION_WORDS
 _POSSESSIVE_TOKENS = {
     "my": "my",
     "our": "our",
@@ -297,6 +316,8 @@ def _affix_surface(affix: dict, script: str) -> str:
 
 
 def _affix_source(affix: dict) -> str:
+    if affix.get("source"):
+        return affix["source"]
     if affix.get("section") == "affixes":
         return "segmentation inventory"
     source = f"grammar reference: {affix.get('section')}"
@@ -361,22 +382,67 @@ def compose_translation(
 
     tokens = context.get("tokens") or tokenize(text)
     source_lang = SOURCE_LANG[direction]
+    function_words = resources.function_words
     stems: list[tuple[str, dict]] = []
     affixes: list[tuple[str, dict]] = []
+    pieces: list[dict] = []
     problems: list[str] = []
+    gaps: list[str] = []
 
-    for tok in tokens:
+    def add_function(entry) -> None:
+        if entry.harari:
+            pieces.append({"kind": "function", "entry": entry})
+        elif entry.candidates:
+            forms = ", ".join(entry.candidates)
+            gaps.append(
+                f"'{entry.en}' has several attested forms ({forms}); "
+                "person, gender or agreement is not resolved"
+            )
+        else:
+            gaps.append(f"'{entry.en}' has no attested Harari form")
+
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        function = function_words.match(tokens, i) if function_words else None
+        if function:
+            entry, length = function
+            if entry.role == "suffix" and entry.harari:
+                # A possessive suffix still has to attach to a stem, so it goes
+                # through the affix path rather than standing as a word.
+                affixes.append(
+                    (
+                        tok,
+                        {
+                            "form": entry.harari,
+                            "gloss": f"{entry.en} (possessive suffix)",
+                            "category": "possessive-suffix",
+                            "scripts": {},
+                            "section": "function words",
+                            "source": entry.source,
+                        },
+                    )
+                )
+            else:
+                add_function(entry)
+            i += length
+            continue
         if tok in _ARTICLE_TOKENS:
+            reason = function_words.gap_reason(tok) if function_words else None
+            gaps.append(reason or f"article '{tok}' is not attested; omitted")
+            i += 1
             continue
         if tok in _POSSESSIVE_TOKENS:
             found = _possessive_affixes(resources.grammar, _POSSESSIVE_TOKENS[tok])
             if len(found) == 1:
                 affixes.append((tok, found[0]))
             elif not found:
-                problems.append(f"no attested possessive suffix for '{tok}'")
+                reason = function_words.gap_reason(tok) if function_words else None
+                gaps.append(reason or f"no attested possessive suffix for '{tok}'")
             else:
                 forms = ", ".join(a["form"] for a in found)
-                problems.append(f"'{tok}' has several attested possessive suffixes ({forms})")
+                gaps.append(f"'{tok}' has several attested possessive suffixes ({forms})")
+            i += 1
             continue
         match = resources.lexicon.best_match(
             tok,
@@ -385,23 +451,42 @@ def compose_translation(
         )
         if match:
             stems.append((tok, match))
+            pieces.append({"kind": "stem", "token": tok, "match": match})
         else:
-            problems.append(f"no lexeme for '{tok}'")
+            reason = function_words.gap_reason(tok) if function_words else None
+            if reason:
+                gaps.append(reason)
+            elif tok in _FUNCTION_WORDS:
+                gaps.append(f"'{tok}' is a function word with no attested Harari form")
+            else:
+                problems.append(f"no lexeme for '{tok}'")
+        i += 1
 
     # Partial parts are useful even on refusal: they show exactly what was
     # recognised before the gap.
     partial: list[dict] = []
-    for tok, match in stems:
-        rec = match["record"]
-        partial.append(
-            _part(
-                _display_surface(rec, script),
-                match["gloss"] or tok,
-                "stem",
-                lexeme_id=match["lexeme_id"],
-                source="lexicon",
+    for piece in pieces:
+        if piece["kind"] == "stem":
+            tok, match = piece["token"], piece["match"]
+            partial.append(
+                _part(
+                    _display_surface(match["record"], script),
+                    match["gloss"] or tok,
+                    "stem",
+                    lexeme_id=match["lexeme_id"],
+                    source="lexicon",
+                )
             )
-        )
+        else:
+            entry = piece["entry"]
+            partial.append(
+                _part(
+                    entry.harari,
+                    entry.en,
+                    entry.kind,
+                    source=entry.source,
+                )
+            )
     for tok, affix in affixes:
         partial.append(
             _part(
@@ -414,6 +499,8 @@ def compose_translation(
 
     def refusal() -> dict:
         detail = "; ".join(problems) if problems else "the needed morphology is not attested"
+        if gaps:
+            detail += ". Missing: " + "; ".join(gaps)
         parts_note = ""
         if partial:
             parts_note = " Matched parts: " + ", ".join(
@@ -433,10 +520,11 @@ def compose_translation(
                 }
                 for tok, m in stems
             ],
+            "gaps": gaps,
             "notes": f"No supported translation yet: {detail}.{parts_note}",
         }
 
-    if problems or not stems or len(affixes) > 1:
+    if problems or not pieces or len(affixes) > 1:
         if len(affixes) > 1 and not problems:
             problems.append("more than one affix would need an attested order")
         return refusal()
@@ -446,47 +534,59 @@ def compose_translation(
 
     # Every surface in the answer must use one script.  Prefer the requested
     # one; otherwise try the other scripts rather than mixing a Ge'ez stem with
-    # a Latin affix.
+    # a Latin affix.  Grammar-reference forms are Latin transliterations, so a
+    # phrase with a function word usually settles on Latin.
+    def piece_surface(piece: dict, candidate: str) -> str:
+        if piece["kind"] == "stem":
+            return _lexeme_surface(piece["match"]["record"], candidate)
+        form = piece["entry"].harari
+        return form if _surface_script(form) == candidate else ""
+
     def surfaces_for(candidate: str) -> tuple[list[str], str]:
         return (
-            [_lexeme_surface(m["record"], candidate) for _, m in stems],
+            [piece_surface(p, candidate) for p in pieces],
             _affix_surface(affix, candidate) if affix else "",
         )
 
-    def complete(stem_surfaces: list[str], affix_surface: str) -> bool:
-        return bool(stem_surfaces) and all(stem_surfaces) and (
+    def complete(word_surfaces: list[str], affix_surface: str) -> bool:
+        return bool(word_surfaces) and all(word_surfaces) and (
             affix is None or bool(affix_surface)
         )
 
     script_out = script
-    stem_surfaces, affix_surface = surfaces_for(script_out)
-    if not complete(stem_surfaces, affix_surface):
+    word_surfaces, affix_surface = surfaces_for(script_out)
+    if not complete(word_surfaces, affix_surface):
         for candidate in ("latin", "geez", "arabic"):
             if candidate == script:
                 continue
-            stem_surfaces, affix_surface = surfaces_for(candidate)
-            if complete(stem_surfaces, affix_surface):
+            word_surfaces, affix_surface = surfaces_for(candidate)
+            if complete(word_surfaces, affix_surface):
                 script_out = candidate
                 break
         else:
             problems.append("the matched parts have no shared script")
             return refusal()
 
-    stem_parts = [
-        _part(
-            surface,
-            match["gloss"] or tok,
-            "stem",
-            lexeme_id=match["lexeme_id"],
-            source="lexicon",
-        )
-        for (tok, match), surface in zip(stems, stem_surfaces)
-    ]
+    parts: list[dict] = []
+    for piece, surface in zip(pieces, word_surfaces):
+        if piece["kind"] == "stem":
+            match = piece["match"]
+            parts.append(
+                _part(
+                    surface,
+                    match["gloss"] or piece["token"],
+                    "stem",
+                    lexeme_id=match["lexeme_id"],
+                    source="lexicon",
+                )
+            )
+        else:
+            entry = piece["entry"]
+            parts.append(
+                _part(surface, entry.en, entry.kind, source=entry.source)
+            )
 
-    if affix is None:
-        translation = " ".join(stem_surfaces)
-        parts = stem_parts
-    else:
+    if affix is not None:
         role = _part_role(affix)
         affix_part = _part(
             affix_surface,
@@ -495,29 +595,35 @@ def compose_translation(
             source=_affix_source(affix),
         )
         if role == "prefix":
-            translation = affix_surface.rstrip("-") + " ".join(stem_surfaces)
-            parts = [affix_part] + stem_parts
+            word_surfaces[0] = affix_surface.rstrip("-") + word_surfaces[0]
+            parts.insert(0, affix_part)
         elif role == "particle":
-            translation = " ".join(stem_surfaces) + f" {affix_surface}"
-            parts = stem_parts + [affix_part]
+            word_surfaces.append(affix_surface)
+            parts.append(affix_part)
         else:
             # A suffix belongs to the last stem (the head in the input order).
-            head = stem_surfaces[-1] + affix_surface.lstrip("-")
-            translation = " ".join(stem_surfaces[:-1] + [head])
-            parts = stem_parts + [affix_part]
+            head_index = max(
+                (i for i, p in enumerate(pieces) if p["kind"] == "stem"),
+                default=len(word_surfaces) - 1,
+            )
+            word_surfaces[head_index] += affix_surface.lstrip("-")
+            parts.append(affix_part)
+    translation = " ".join(word_surfaces)
 
     single = len(stems) == 1
-    confidence = "medium" if single and stems[0][1]["score"] >= 2.5 else "low"
+    confidence = (
+        "medium" if single and not gaps and stems[0][1]["score"] >= 2.5 else "low"
+    )
     evidence = "; ".join(
         f"{m['basis']} for '{tok}' ({m['lexeme_id']})" for tok, m in stems
     )
     if affix:
         evidence += f"; {_affix_source(affix)} {affix['form']} ({affix['gloss']})"
-    note = (
-        "Composed from attested parts; not attested as a phrase. "
-        f"{confidence} confidence: {evidence}."
-    )
-    if not single:
+    note = "Composed from attested parts; not attested as a phrase. "
+    if gaps:
+        note += "Best effort; missing: " + "; ".join(gaps) + ". "
+    note += f"{confidence} confidence: {evidence or 'function words only'}."
+    if len(pieces) > 1:
         note += " Word order follows the input and is not attested."
     if script_out != script:
         note += (
@@ -534,6 +640,7 @@ def compose_translation(
             {"term": tok, "lexeme_id": m["lexeme_id"], "gloss": m["gloss"]}
             for tok, m in stems
         ],
+        "gaps": gaps,
         "notes": note,
     }
 
@@ -707,6 +814,45 @@ class LexiconIndex:
         ids.discard("")
         return ids
 
+    @staticmethod
+    def _gloss_signal(rec: dict, token: str) -> tuple[float, str, str] | None:
+        """Best gloss match for one token: (score, basis, matched gloss).
+
+        Precedence is exact gloss, then head gloss, then a word inside a longer
+        gloss.  ``normalized_gloss`` is a derived retrieval field and may have
+        dropped words ("say the" is stored as "say"), so it can corroborate a
+        head match but never establish exact equality - that is what made "say"
+        resolve to the phrase "say the" instead of the verb bāya.
+        """
+        best: tuple[float, str, str] | None = None
+        for sense_index, sense in enumerate(rec.get("senses") or []):
+            for key, bonus in (
+                ("canonical_gloss", 0.3),
+                ("gloss", 0.2),
+                ("normalized_gloss", -0.4),
+            ):
+                value = sense.get(key)
+                if not value:
+                    continue
+                words = tokenize(value)
+                n = " ".join(words)
+                if not words:
+                    continue
+                if n == token and key != "normalized_gloss":
+                    base, basis = 4.0, "exact gloss"
+                elif words[0] == token:
+                    base, basis = 3.0, "head gloss"
+                    if n == token:
+                        basis = "normalized gloss"
+                elif token in words:
+                    base, basis = 2.0, "gloss word"
+                else:
+                    continue
+                score = base + bonus + (0.2 if sense_index == 0 else -0.1 * sense_index)
+                if best is None or score > best[0]:
+                    best = (score, basis, value)
+        return best
+
     def best_match(
         self,
         token: str,
@@ -718,43 +864,39 @@ class LexiconIndex:
 
         Why a score instead of the first posting: a gloss word like "house"
         matches dozens of compounds, but only a few lexemes are actually
-        glossed "house".  An exact first-sense gloss (2.5) beats an exact gloss
-        hiding in a later sense (2.0), which beats a word found inside a longer
-        gloss (1.0); an attested spelling (3.0) beats all.  Ties prefer the
+        glossed "house".  Exact gloss beats head gloss beats a word found inside
+        a longer gloss; an attested spelling beats all.  Ties prefer the
         shortest headword, then lexicon order, so a basic lexeme wins over a
         compound and the choice is reproducible.
         """
-        candidates: list[tuple[float, int, str]] = []
+        candidates: list[tuple[float, int, str, str]] = []
         if use_forms:
             for i in self.by_form.get(token, ())[:MAX_FORM_POSTINGS]:
-                candidates.append((3.0, i, "attested spelling"))
+                candidates.append((5.0, i, "attested spelling", self.first_gloss(self.records[i])))
         if use_glosses:
-            for i in self.by_gloss.get(token, ())[:MAX_GLOSS_PER_TOKEN]:
-                rec = self.records[i]
-                score, basis = 1.0, "gloss word"
-                for sense_index, sense in enumerate(rec.get("senses") or []):
-                    for key in ("canonical_gloss", "normalized_gloss", "gloss"):
-                        if _normalize_key(sense.get(key) or "") != token:
-                            continue
-                        if sense_index == 0:
-                            score, basis = 2.5, "exact gloss"
-                        elif score < 2.0:
-                            score, basis = 2.0, "related-sense gloss"
-                candidates.append((score, i, basis))
+            for i in self.by_gloss.get(token, ())[:MAX_MATCH_POSTINGS]:
+                signal = self._gloss_signal(self.records[i], token)
+                if signal:
+                    score, basis, gloss = signal
+                    candidates.append((score, i, basis, gloss))
         if not candidates:
             return None
 
-        def rank(candidate: tuple[float, int, str]) -> tuple:
-            score, i, _ = candidate
-            headword = self.records[i].get("headword") or ""
-            return (-score, len(headword.split()), len(headword), i)
+        def rank(candidate: tuple[float, int, str, str]) -> tuple:
+            score, i, _, _ = candidate
+            rec = self.records[i]
+            headword = rec.get("headword") or ""
+            # On a score tie, prefer the lexeme that has surfaces in more
+            # scripts: it can actually be rendered in the requested one.
+            script_coverage = sum(1 for group in (rec.get("scripts") or {}).values() if group)
+            return (-score, -script_coverage, len(headword.split()), len(headword), i)
 
-        score, i, basis = sorted(candidates, key=rank)[0]
+        score, i, basis, gloss = sorted(candidates, key=rank)[0]
         rec = self.records[i]
         return {
             "record": rec,
             "lexeme_id": rec.get("id", ""),
-            "gloss": self.first_gloss(rec),
+            "gloss": gloss or self.first_gloss(rec),
             "score": score,
             "basis": basis,
         }
@@ -830,16 +972,21 @@ class TranslationResources:
     lexicon: LexiconIndex
     pairs: ParallelIndex
     grammar: dict
+    function_words: FunctionWords | None = None
 
 
 @lru_cache(maxsize=4)
 def _build_resources(
-    lexicon_path: str, parallel_path: str, grammar_path: str
+    lexicon_path: str,
+    parallel_path: str,
+    grammar_path: str,
+    function_words_path: str,
 ) -> TranslationResources:
     return TranslationResources(
         lexicon=LexiconIndex(_lexicon_records(lexicon_path)),
         pairs=ParallelIndex(_parallel_records(parallel_path)),
         grammar=_grammar_data(grammar_path),
+        function_words=load_function_words(function_words_path),
     )
 
 
@@ -847,6 +994,7 @@ def load_resources(
     lexicon_path: str | Path = DEFAULT_LEXICON,
     parallel_path: str | Path = DEFAULT_PARALLEL,
     grammar_path: str | Path = DEFAULT_GRAMMAR,
+    function_words_path: str | Path = DEFAULT_GRAMMAR_WORDS,
 ) -> TranslationResources:
     """Load the committed artifacts once per path set.
 
@@ -859,6 +1007,7 @@ def load_resources(
         str(Path(lexicon_path)),
         str(Path(parallel_path)),
         str(Path(grammar_path)),
+        str(Path(function_words_path)),
     )
 
 
@@ -1236,6 +1385,7 @@ def translate(
         )
         result["composed"] = composed["composed"]
         result["parts"] = composed["parts"]
+        result["gaps"] = composed.get("gaps", [])
         if composed["composed"]:
             result["translation"] = composed["translation"]
             result["script"] = composed["script"]

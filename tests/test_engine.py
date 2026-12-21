@@ -195,7 +195,7 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual([p["role"] for p in result["parts"]], ["suffix"])
         self.assertEqual(result["parts"][0]["surface"], "-ziyu")
 
-    def test_unattested_affix_is_refused_not_invented(self) -> None:
+    def test_unattested_possessive_degrades_instead_of_refusing(self) -> None:
         result = translate(
             "my house",
             "en-har",
@@ -203,9 +203,10 @@ class CompositionTest(unittest.TestCase):
             complete_fn=gap_complete,
             resources=composition_resources(),
         )
-        self.assertFalse(result["composed"])
-        self.assertEqual(result["translation"], "")
+        self.assertTrue(result["composed"])
+        self.assertEqual(result["translation"], "gār asīn")
         self.assertIn("no attested possessive suffix for 'my'", result["notes"])
+        self.assertIn("Best effort", result["notes"])
         self.assertEqual([p["role"] for p in result["parts"]], ["stem"])
         self.assertEqual(result["parts"][0]["surface"], "gār asīn")
 

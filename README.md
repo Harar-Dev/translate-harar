@@ -128,8 +128,16 @@ lexeme and the needed morphology is listed in the grammar reference,
 The result is always labelled "Composed from attested parts; not attested as a
 phrase" in `harar.notes`, its confidence stays `medium` or `low`, and
 `harar.parts` lists each `surface`, `lexeme_id`, `gloss`, `role` (`stem`,
-`suffix`, `prefix` or `particle`) and `source`. A missing lexeme or an
-unattested affix still refuses, but `harar.parts` shows whatever matched.
+`suffix`, `prefix`, `particle` or a grammar category such as `pronoun`) and
+`source`.
+
+English function words (pronouns, demonstratives, the copula and negation) are
+mapped in `harari_ctx/grammar_words.json`, sourced cell by cell from
+`results/grammar_reference.json`. Only attested mappings are listed; a word
+with no cell is a gap. If the only unmatched tokens are function words or tense
+markers, the engine still composes a labelled best effort and `harar.gaps` says
+what is missing (for example a past-tense auxiliary). An unknown CONTENT word
+still refuses, and `harar.parts` shows whatever matched.
 
 ## Latency and caching
 
@@ -151,6 +159,14 @@ python -m unittest discover -s tests -t .
 ```
 
 Route tests are skipped automatically when Flask is not installed.
+
+The basic-phrases smoke eval is a hand-made set of twenty short phrases (not a
+gold benchmark). It stubs the model out, so it measures the deterministic
+lexicon/composition path, and it needs the runtime artifacts:
+
+```sh
+python -m harari_ctx.basic_phrases
+```
 
 ## License
 
