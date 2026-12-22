@@ -1,7 +1,7 @@
 # harari_ctx (vendored)
 
 These modules are copied verbatim from the Harari Context Engine
-(https://github.com/axialhash/harari-context-engine) under its MIT license; see
+(https://github.com/Harar-Dev/harari-context-engine) under its MIT license; see
 the repository root `LICENSE`. Only what the web app imports is vendored:
 
 - `translate.py` - the translation engine (`translate`, `record_suggestion`, ...)

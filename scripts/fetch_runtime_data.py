@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULT_BASE = "https://raw.githubusercontent.com/axialhash/harari-context-engine/main"
+DEFAULT_BASE = "https://raw.githubusercontent.com/Harar-Dev/harari-context-engine/main"
 FILES = (
     "exports/lexicon.jsonl",
     "results/parallel_corpus.jsonl",

@@ -30,7 +30,7 @@ COPY scripts/fetch_runtime_data.py /tmp/fetch_runtime_data.py
 # best-effort on purpose: a failed download only warns, /health still answers,
 # and /translate degrades to 502 until the data is present.
 ARG FETCH_RUNTIME_DATA=1
-ARG RUNTIME_DATA_BASE=https://raw.githubusercontent.com/axialhash/harari-context-engine/main
+ARG RUNTIME_DATA_BASE=https://raw.githubusercontent.com/Harar-Dev/harari-context-engine/main
 RUN if [ "$FETCH_RUNTIME_DATA" = "1" ]; then \
       python /tmp/fetch_runtime_data.py "$RUNTIME_DATA_BASE" /app; \
     else \

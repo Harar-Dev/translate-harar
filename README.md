@@ -69,7 +69,7 @@ results/grammar_reference.json
 ```
 
 The Dockerfile fetches them at build time from the public raw URLs under
-`https://raw.githubusercontent.com/axialhash/harari-context-engine/main/`.
+`https://raw.githubusercontent.com/Harar-Dev/harari-context-engine/main/`.
 Build arguments:
 
 | Argument | Default | Meaning |
